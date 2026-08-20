@@ -1,0 +1,2048 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Cadence 1.01 · จับเวลาออกกำลังกาย</title>
+<meta name="theme-color" content="#F7E7C0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cadence">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Cadence%22%2C%22short_name%22%3A%22Cadence%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23e4eaf5%22%2C%22theme_color%22%3A%22%23F7E7C0%22%2C%22description%22%3A%22Interval%20timer%20for%20dumbbell%20and%20cardio%20workouts%22%7D">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%23F7E7C0'/%3E%3Cpath d='M28 90h26l16-42 23 84 19-58 14 32h26' fill='none' stroke='%23E08A15' stroke-width='11' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap');
+
+  :root{
+    --ink:#1f2126;          /* ตัวอักษรหลัก เกือบดำ คอนทราสต์สูง */
+    --soft:#6a6f78;         /* ตัวอักษรรอง */
+    --bg:#FBE38C;
+    --acc:#4c6ef5;
+    --acc-l:color-mix(in srgb, var(--acc) 78%, #ffffff);
+    --acc-sh:color-mix(in srgb, var(--acc) 34%, transparent);
+    --acc-soft:rgba(31,33,38,.08);
+    --card:rgba(255,255,255,.62);
+    --line:rgba(31,33,38,.10);
+    --sl:rgba(255,255,255,.9);
+    --sd:rgba(31,33,38,.10);
+    --raise: 0 1px 2px rgba(31,33,38,.05), 0 8px 22px rgba(31,33,38,.10);
+    --raise-sm: 0 1px 2px rgba(31,33,38,.05), 0 3px 10px rgba(31,33,38,.07);
+    --raise-lg: 0 2px 5px rgba(31,33,38,.07), 0 18px 38px rgba(31,33,38,.16);
+    --press: inset 0 0 0 1px var(--line);
+    --press-deep: inset 0 0 0 1.5px rgba(31,33,38,.22);
+    --sheen: var(--card);
+    --step:.32s cubic-bezier(.34,.9,.3,1);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0;font-family:inherit}
+  html{font-family:'Kanit','Noto Sans Thai','Sarabun','Leelawadee UI','Thonburi',
+     system-ui,-apple-system,'Segoe UI',sans-serif}
+  html,body{min-height:100%;width:100%}
+  html{overscroll-behavior:none}                     /* กันลากแล้วหน้ารีเฟรชบน iPad */
+  html{background:var(--bg);transition:background-color .5s ease}
+  body{
+    background:var(--bg); color:var(--ink); font-weight:400;
+    transition:background-color .5s ease;
+    display:flex;flex-direction:column;align-items:center;
+    padding:clamp(20px,4vw,34px) 16px calc(30px + env(safe-area-inset-bottom));
+    text-align:center; -webkit-tap-highlight-color:transparent; overflow-x:hidden;
+    overscroll-behavior:none; -webkit-text-size-adjust:100%;
+  }
+  button,select,input{font:inherit;color:var(--ink)}
+
+  /* ---------- แถบความคืบหน้าด้านบน ---------- */
+  #bar{position:fixed;top:0;left:0;height:6px;width:0;z-index:9;border-radius:0 4px 4px 0;
+       background:var(--acc);
+       box-shadow:0 1px 6px var(--sd);transition:width .25s linear}
+
+  .brand{display:flex;align-items:center;gap:11px;margin-bottom:clamp(14px,2.6vh,26px);
+         padding:10px 20px 10px 15px;border-radius:999px;background:var(--card);
+         border:1px solid var(--line);box-shadow:var(--raise-sm)}
+  .brand svg{width:26px;height:19px;flex:none;stroke:var(--acc);fill:none;stroke-width:2.2;
+             stroke-linecap:round;stroke-linejoin:round}
+  .bw{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
+  .bw b{font-size:16.5px;font-weight:600;letter-spacing:.01em;color:var(--ink)}
+  .bw i{font-style:normal;font-size:9px;font-weight:300;letter-spacing:.06em;color:var(--soft)}
+
+  .wrap{width:100%;max-width:520px;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .stage{width:100%;display:flex;flex-direction:column;align-items:center;gap:3px}
+
+  /* ================= นาฬิกา ================= */
+  .fig{stroke:currentColor;fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;
+       display:block}
+  .fig .f{fill:currentColor;stroke:none}
+  .fig .ar{stroke-width:3;opacity:.42;stroke-dasharray:4 4}
+  .fig .gr{stroke-width:2.5;opacity:.22}
+  #bigfig{color:var(--acc);height:clamp(70px,11vh,116px);display:flex;justify-content:center;
+          margin-bottom:2px}
+  #bigfig:empty{display:none}
+  #bigfig .fig{height:100%;width:auto;stroke-width:3.4}
+  .thumb{width:26px;height:26px;flex:none;color:var(--acc);opacity:.85;display:block}
+  .thumb .fig{width:100%;height:100%;stroke-width:5}
+  .thumb .ar,.thumb .gr{display:none}
+
+  .th{font-size:clamp(12px,3.2vw,14.5px);font-weight:400;letter-spacing:.04em;color:var(--soft)}
+  h1{font-size:clamp(28px,8vw,52px);font-weight:700;color:var(--acc);letter-spacing:-.01em;line-height:1.15;
+     text-wrap:balance;margin:2px 0 4px}
+  h1.long{font-size:clamp(21px,5.6vw,36px)}
+
+  #clock{font-size:clamp(78px,23vw,146px);font-weight:600;line-height:1;letter-spacing:-.035em;
+         font-variant-numeric:tabular-nums;margin:.02em 0 .1em;color:var(--ink)}
+  #clock.pulse{animation:pop .5s cubic-bezier(.3,.9,.3,1)}
+  @keyframes pop{0%{transform:scale(1)}32%{transform:scale(1.055)}100%{transform:scale(1)}}
+
+  #round{font-size:clamp(12px,3.4vw,15px);font-weight:500;letter-spacing:.1em;color:var(--soft)}
+  #cue{margin-top:9px;max-width:430px;font-size:11.5px;font-weight:300;line-height:1.6;
+       color:var(--soft);letter-spacing:.01em}
+  #cue:empty{display:none}
+  .ex .info{width:27px;height:27px;flex:none;padding:0;border-radius:50%;box-shadow:none;
+            background:transparent;border-color:transparent;color:var(--soft);opacity:.6}
+  .ex .info:hover{opacity:1;color:var(--acc);box-shadow:var(--raise-sm);background:#fff;transform:none}
+  .ex .info.on{opacity:1;color:#fff;background:var(--acc);border-color:transparent}
+  .ex .info .ic{width:16px;height:16px}
+  .how{margin-top:12px;padding:12px 13px;border-radius:14px;background:rgba(255,255,255,.72);
+       border:1px solid var(--line);font-size:11.5px;line-height:1.65;text-align:left;
+       animation:slideIn .25s cubic-bezier(.2,.9,.3,1)}
+  @keyframes slideIn{from{opacity:0;transform:translateY(-6px)}}
+  .how b{display:block;font-size:11px;font-weight:600;color:var(--acc);margin-bottom:7px;
+         letter-spacing:.03em}
+  .how ol{margin:0 0 8px;padding-left:16px;color:var(--ink);font-weight:300}
+  .how li{margin-bottom:5px}
+  .how p{color:var(--soft);font-weight:300;font-size:11px;padding-top:7px;
+         border-top:1px solid var(--line)}
+
+  .meta{margin-top:12px;display:flex;gap:9px;flex-wrap:wrap;justify-content:center;
+        font-size:clamp(10.5px,2.7vw,12px);font-weight:400;color:var(--soft)}
+  .chip{border-radius:999px;padding:7px 14px;background:var(--card);border:1px solid var(--line);
+        font-variant-numeric:tabular-nums;letter-spacing:.02em}
+  .chip b{font-weight:600;color:var(--acc)}
+
+  /* ================= ปุ่ม ================= */
+  .ic{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:2;
+      stroke-linecap:round;stroke-linejoin:round}
+  #startBtn .ic{width:19px;height:19px;fill:currentColor;stroke:none}
+
+  button{cursor:pointer;font-weight:500;display:inline-flex;align-items:center;
+         justify-content:center;gap:9px;line-height:1;background:#fff;
+         border:1px solid var(--line);color:var(--ink);border-radius:16px;padding:12px 18px;
+         box-shadow:var(--raise-sm);
+         transition:box-shadow var(--step),transform var(--step),color .2s,background .2s}
+  button:hover{box-shadow:var(--raise);transform:translateY(-1px);border-color:rgba(31,33,38,.2)}
+  button:active{box-shadow:none;transform:translateY(1px);background:#f2f3f5}
+  button:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+
+  .controls{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;
+            margin-top:clamp(18px,3vh,26px)}
+  .controls button{padding:14px 20px;font-size:14px;border-radius:20px;box-shadow:var(--raise)}
+  .controls button:hover{box-shadow:var(--raise-lg);transform:translateY(-2px)}
+  .controls button:active{box-shadow:var(--press);transform:translateY(1px)}
+  .controls .primary{min-width:158px;padding:16px 30px;font-size:17px;font-weight:600;
+    color:#fff;border-color:transparent;background:var(--acc);
+    box-shadow:-6px -6px 14px var(--sl), 8px 9px 20px var(--acc-sh)}
+  .controls .primary:hover{box-shadow:-7px -7px 16px var(--sl), 11px 13px 26px var(--acc-sh);
+    transform:translateY(-2px)}
+  .controls .primary:active{transform:translateY(2px);
+    box-shadow:inset 3px 3px 9px color-mix(in srgb, var(--acc) 65%, #101425), inset -3px -3px 8px rgba(255,255,255,.14)}
+
+  .accent{color:#fff;border-color:transparent;background:var(--acc);
+          box-shadow:-4px -4px 9px var(--sl), 5px 6px 14px var(--acc-sh)}
+  .accent:hover{box-shadow:-5px -5px 12px var(--sl), 7px 8px 18px var(--acc-sh)}
+  .danger{color:#d9534f}
+  .danger:hover{color:#a8443f}
+
+  /* ================= แผงด้านข้าง ================= */
+  .panel,#side{margin-top:clamp(22px,4vh,32px);width:100%}
+  .locked .lockable{opacity:.4;pointer-events:none;filter:saturate(.6)}
+  .lockable{transition:opacity var(--step)}
+  .head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+        margin:20px 4px 10px}
+  .head span{font-size:11.5px;font-weight:500;letter-spacing:.1em;color:var(--soft)}
+  .head span.sm{letter-spacing:.04em;text-transform:none;font-size:11px;opacity:.85}
+
+  /* ---------- แท็บ ---------- */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:6px;border-radius:18px;
+        background:var(--card);border:1px solid var(--line);margin-bottom:14px}
+  .tabs button{padding:11px;font-size:13px;border-radius:16px;box-shadow:none;background:transparent;
+               color:var(--soft)}
+  .tabs button:hover{box-shadow:var(--raise-sm);transform:none;color:var(--ink)}
+  .tabs button.on{background:var(--acc);color:#fff;font-weight:500;box-shadow:var(--raise-sm)}
+
+  /* ---------- โปรแกรม/preset ---------- */
+  .tpl{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:12px}
+  .tchip{padding:9px 14px;font-size:11.5px;font-weight:400;border-radius:999px;
+         background:var(--card);color:var(--soft);box-shadow:none}
+  .tchip:hover{color:var(--acc);border-color:var(--acc);background:#fff}
+
+  .io{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .io button{padding:12px;font-size:13px}
+  .io button.warn{background:var(--acc);color:#fff;border-color:transparent}
+  .iomsg{margin:9px 2px 12px;font-size:10.5px;font-weight:300;line-height:1.6;color:var(--soft)}
+  input.rp{width:52px;text-align:center;font:inherit;font-size:16px;font-weight:500;
+    border:1px solid var(--line);border-radius:7px;padding:3px 2px;background:#fff;
+    color:var(--acc);outline:0;-moz-appearance:textfield}
+  input.rp::-webkit-outer-spin-button,input.rp::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input.rp:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 15%, transparent)}
+
+  .preset{display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:10px}
+  .prow{display:grid;grid-template-columns:1fr auto;gap:10px}
+  .prow input{background:#fff;border:1px solid var(--line);border-radius:16px;
+    padding:12px 16px;font-size:16px;font-weight:400;width:100%;color:var(--ink);
+    box-shadow:0 1px 2px rgba(31,33,38,.04);outline:0;transition:border-color .18s,box-shadow .18s}
+  .prow input::placeholder{color:var(--soft);opacity:.7}
+  .prow input:hover{border-color:rgba(31,33,38,.22)}
+  .prow input:focus{border-color:var(--acc);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 16%, transparent)}
+  .preset button,.prow button{padding:12px 18px;font-size:13px;border-radius:16px}
+
+  /* ---------- การ์ดท่า ---------- */
+  .ex{border-radius:20px;padding:14px 13px 15px;overflow:hidden;margin-bottom:12px;text-align:left;
+      background:var(--card);border:1px solid var(--line);box-shadow:var(--raise-sm)}
+  .ex .top{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto auto;
+           align-items:center;gap:6px;min-width:0}
+  .ex .top > *{min-width:0}
+  .ex .n{font-size:9.5px;font-weight:500;color:var(--soft);font-variant-numeric:tabular-nums;
+         border-radius:999px;padding:5px 8px;background:rgba(31,33,38,.06);white-space:nowrap;flex:none}
+  .ex .pick{width:100%;min-width:0;justify-content:space-between;gap:4px;padding:8px;
+             font-size:13.5px;font-weight:400;background:transparent;border-color:transparent;
+             box-shadow:none;text-align:left;border-radius:12px}
+  .ex .pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ex .pick .cv{width:15px;height:15px;opacity:.45;flex:none}
+  .ex .pick:hover{background:#fff;border-color:var(--line);box-shadow:var(--raise-sm);transform:none}
+
+  #presetBtn{width:100%;justify-content:space-between;gap:8px;padding:12px 14px;font-size:13px;
+             font-weight:400;text-align:left;border-radius:16px}
+  #presetBtn.empty span{color:var(--soft)}
+  #presetBtn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #presetBtn .cv{width:15px;height:15px;opacity:.5;flex:none}
+  #delP:disabled{opacity:.35;cursor:default;box-shadow:none}
+  #delP:disabled:hover{transform:none;background:#fff}
+  .pk-x{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;
+        font-size:11px;color:var(--soft);opacity:.5}
+  .pk-x:hover{opacity:1;background:#fdecea;color:#c0392b}
+
+  #ppicker{position:fixed;z-index:41;display:none;flex-direction:column;overflow:hidden;
+           background:var(--bg);border:1px solid var(--line);border-radius:18px;
+           box-shadow:0 18px 44px rgba(31,33,38,.26);animation:rise .2s cubic-bezier(.2,.9,.3,1)}
+  #ppicker.show{display:flex}
+  #ppList{overflow-y:auto;padding:7px;scrollbar-width:thin}
+  #ppList::-webkit-scrollbar{width:7px}
+  #ppList::-webkit-scrollbar-thumb{background:rgba(31,33,38,.18);border-radius:9px}
+
+  #picker{position:fixed;z-index:40;display:none;flex-direction:column;overflow:hidden;
+          background:var(--bg);border:1px solid var(--line);border-radius:18px;
+          box-shadow:0 18px 44px rgba(31,33,38,.26);animation:rise .2s cubic-bezier(.2,.9,.3,1)}
+  #picker.show{display:flex}
+  .pk-head{display:flex;align-items:center;gap:9px;padding:12px 14px;flex:none;
+           border-bottom:1px solid var(--line);background:var(--card)}
+  .pk-head .ic{width:16px;height:16px;color:var(--soft);flex:none}
+  #pkQ{flex:1;border:0;background:transparent;font-size:16px;font-weight:400;color:var(--ink);
+       outline:0;min-width:0}
+  #pkQ::placeholder{color:var(--soft);opacity:.75}
+  #pkList{overflow-y:auto;padding:6px;scrollbar-width:thin}
+  #pkList::-webkit-scrollbar{width:7px}
+  #pkList::-webkit-scrollbar-thumb{background:rgba(31,33,38,.18);border-radius:9px}
+  .pk-g{font-size:9.5px;font-weight:500;letter-spacing:.1em;color:var(--soft);
+        padding:10px 10px 5px;text-transform:uppercase}
+  .pk-i{width:100%;display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:12px;
+        background:transparent;border-color:transparent;box-shadow:none;text-align:left}
+  .pk-i:hover,.pk-i.on{background:#fff;box-shadow:var(--raise-sm);transform:none}
+  .pk-i.cur{background:color-mix(in srgb, var(--acc) 12%, transparent)}
+  .pk-i .thumb{width:26px;height:26px}
+  .pk-t{flex:1;display:flex;flex-direction:column;min-width:0;line-height:1.3}
+  .pk-t b{font-size:12.5px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pk-t i{font-style:normal;font-size:10.5px;font-weight:300;color:var(--soft)}
+  .pk-m{font-size:9.5px;font-weight:300;color:var(--soft);flex:none;
+        font-variant-numeric:tabular-nums}
+  .pk-none{padding:22px 10px;font-size:12px;font-weight:300;color:var(--soft);text-align:center}
+
+  .ex select{font-size:14.5px;font-weight:400;background:transparent;border:0;padding:6px 2px;
+             width:100%;cursor:pointer;border-radius:0;color:var(--ink);appearance:none}
+  .ex select:focus{outline:0}
+  .ex .side{height:30px;padding:0 13px;font-size:10px;font-weight:500;letter-spacing:.08em;
+            border-radius:999px;color:var(--soft);box-shadow:var(--raise-sm);background:transparent}
+  .ex .side.on{color:#fff;border-color:transparent;background:var(--acc);
+               box-shadow:-2px -2px 6px var(--sl), 3px 4px 10px var(--acc-sh)}
+  .ex .del{width:30px;height:30px;padding:0;border-radius:50%;box-shadow:none;background:transparent;
+           color:var(--soft);opacity:.6}
+  .ex .del:hover{opacity:1;color:#d9534f;box-shadow:var(--raise-sm);transform:none}
+
+  .mini{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 10px;margin-top:14px}
+  .m{text-align:center}
+  .m i{display:block;font-style:normal;font-size:9.5px;font-weight:400;letter-spacing:.08em;
+       color:var(--soft);margin-bottom:7px}
+  .cnt{display:flex;align-items:center;justify-content:center;gap:6px}
+  .cnt button{width:30px;height:30px;font-size:16px;font-weight:300;padding:0;border-radius:50%;
+              flex:none;color:var(--soft)}
+  .cnt button:hover{color:var(--ink)}
+  .spd{display:flex;flex-direction:column;align-items:center;min-width:62px}
+  .spd input.kmh{width:62px;text-align:center;font-size:16px;font-weight:500;
+    font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);
+    border-radius:9px;padding:4px 2px;color:var(--ink);outline:0;-moz-appearance:textfield}
+  .spd input.kmh::-webkit-outer-spin-button,.spd input.kmh::-webkit-inner-spin-button{
+    -webkit-appearance:none;margin:0}
+  .spd input.kmh:focus{border-color:var(--acc);
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 15%, transparent)}
+  .spd em{font-style:normal;font-size:8.5px;font-weight:300;color:var(--soft);margin-top:3px}
+
+  .cnt .c{min-width:56px;text-align:center;font-size:13px;font-weight:400;
+          font-variant-numeric:tabular-nums}
+  .exkcal{margin-top:14px;padding-top:12px;font-size:10.5px;font-weight:300;letter-spacing:.03em;
+          color:var(--soft);font-variant-numeric:tabular-nums;
+          border-top:1px solid rgba(120,133,160,.14)}
+
+  .addBtn{width:100%;padding:13px;font-size:13px;font-weight:500;color:var(--soft);
+          border-radius:16px;box-shadow:none;background:transparent;
+          border:1.5px dashed rgba(31,33,38,.2)}
+  .addBtn:hover{color:var(--ink);background:var(--card);border-style:solid}
+
+  /* ---------- แถวตั้งค่า ---------- */
+  .sec{border-radius:20px;background:var(--card);border:1px solid var(--line);
+       margin-bottom:12px;overflow:hidden}
+  .sec summary{display:flex;align-items:center;justify-content:space-between;gap:8px;
+       padding:14px 16px;cursor:pointer;list-style:none;font-size:12.5px;font-weight:500;
+       letter-spacing:.03em;color:var(--ink);user-select:none;transition:background .16s}
+  .sec summary::-webkit-details-marker{display:none}
+  .sec summary:hover{background:rgba(255,255,255,.55)}
+  .sec summary .cv{width:16px;height:16px;opacity:.5;flex:none;transition:transform .25s}
+  .sec[open] summary .cv{transform:rotate(180deg)}
+  .sec[open] summary{border-bottom:1px solid var(--line)}
+  .sec .rows{padding:14px 12px 15px}
+  .sec .row{background:transparent;border:0;padding:6px 4px}
+  .sec .row + .row{border-top:1px solid var(--line);padding-top:14px}
+
+  .rows{display:flex;flex-direction:column;gap:12px}
+  .row{border-radius:18px;padding:13px 12px;background:var(--card);border:1px solid var(--line)}
+  .row label{display:block;font-size:11px;font-weight:500;letter-spacing:.06em;
+             color:var(--soft);margin-bottom:9px}
+  .stepper{display:flex;align-items:center;justify-content:center;gap:14px}
+  .stepper button{width:42px;height:42px;font-size:19px;font-weight:300;padding:0;border-radius:50%;
+                  color:var(--soft)}
+  .stepper button:hover{color:var(--ink)}
+  .val{min-width:124px;width:124px;font-size:18px;   /* 16px ขึ้นไป กัน Safari ซูมอัตโนมัติตอนแตะช่อง */font-weight:400;text-align:center;
+       font-variant-numeric:tabular-nums;letter-spacing:.01em;background:transparent;
+       border:1px solid transparent;border-radius:11px;padding:6px 4px;color:var(--ink);
+       outline:0;transition:.16s;cursor:text}
+  .val:hover{border-color:var(--line);background:rgba(255,255,255,.5)}
+  .val:focus{border-color:var(--acc);background:#fff;
+             box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 15%, transparent)}
+  .cnt .c{cursor:text}
+  input.ed{width:100%;text-align:center;font-size:16px;font-weight:400;
+    font-variant-numeric:tabular-nums;background:transparent;border:1px solid transparent;
+    border-radius:8px;padding:4px 2px;color:var(--ink);outline:0;transition:.16s;
+    -moz-appearance:textfield}
+  input.ed:hover{border-color:var(--line);background:rgba(255,255,255,.6)}
+  input.ed:focus{border-color:var(--acc);background:#fff;
+    box-shadow:0 0 0 3px color-mix(in srgb, var(--acc) 15%, transparent)}
+  .seg{display:flex;gap:10px;justify-content:center}
+  .seg button{padding:11px 22px;font-size:13px;border-radius:999px;color:var(--soft)}
+  .seg button.on{color:#fff;border-color:transparent;background:var(--acc);font-weight:500;
+                 box-shadow:-3px -3px 8px var(--sl), 4px 5px 12px var(--acc-sh)}
+  .bmr{margin-top:11px;font-size:10.5px;font-weight:300;letter-spacing:.03em;color:var(--soft);
+       font-variant-numeric:tabular-nums;line-height:1.5}
+
+  /* ---------- แดชบอร์ด ---------- */
+  .goal{background:var(--card);border:1px solid var(--line);border-radius:18px;
+        padding:14px 15px;margin-bottom:14px}
+  .goal p{font-size:12.5px;font-weight:300;color:var(--soft)}
+  .goal p b{font-weight:600;color:var(--acc);font-size:14px}
+  .gtrack{height:8px;border-radius:99px;background:rgba(31,33,38,.09);margin:10px 0 9px;overflow:hidden}
+  #goalBar{height:100%;width:0;border-radius:99px;background:var(--acc);transition:width .5s cubic-bezier(.2,.9,.3,1)}
+  .gsub{font-size:11px;line-height:1.6}
+  .bal{font-size:12px;font-weight:300;color:var(--soft);padding:2px 4px 0}
+  .bal b{font-weight:600;color:var(--ink)}
+  .balw{margin:8px 0 14px;padding:10px 13px;border-radius:13px;font-size:11px;font-weight:300;
+        line-height:1.6;color:var(--ink);background:color-mix(in srgb, var(--acc) 12%, transparent);
+        border:1px solid color-mix(in srgb, var(--acc) 25%, transparent);text-align:left}
+  .lvlup{margin-top:11px;padding:9px 12px;border-radius:12px;font-size:10.5px;font-weight:400;
+         line-height:1.5;text-align:left;color:var(--acc);
+         background:color-mix(in srgb, var(--acc) 11%, transparent);
+         border:1px solid color-mix(in srgb, var(--acc) 24%, transparent)}
+
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+  .kpi div{border-radius:16px;padding:14px 5px;background:var(--card);border:1px solid var(--line)}
+  .kpi b{display:block;font-size:19px;font-weight:500;line-height:1.2;color:var(--acc);
+         font-variant-numeric:tabular-nums}
+  .kpi i{font-style:normal;font-size:8.5px;font-weight:300;letter-spacing:.05em;color:var(--soft)}
+
+  .bars{display:flex;align-items:flex-end;gap:6px;height:92px;padding:12px 14px;
+        border-radius:18px;background:var(--card);border:1px solid var(--line);margin-bottom:8px}
+  .bars div{flex:1;border-radius:999px;min-height:5px;
+            background:var(--acc);
+            box-shadow:-1px -1px 3px var(--sl), 2px 2px 5px var(--sd);transition:.25s}
+  .bars div:hover{filter:brightness(1.25)}
+  .cap{font-size:10px;font-weight:300;letter-spacing:.04em;color:var(--soft);
+       margin-bottom:18px;text-align:center}
+
+  .calnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .calnav button{width:38px;height:38px;font-size:15px;padding:0;border-radius:50%;color:var(--soft)}
+  .calnav b{font-size:13.5px;font-weight:500;letter-spacing:.03em}
+  .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:12px}
+  .cal .dow{font-size:9px;font-weight:300;color:var(--soft);padding-bottom:3px}
+  .cal .d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:11.5px;
+          font-weight:400;position:relative;font-variant-numeric:tabular-nums;color:var(--soft);
+          background:var(--card);border:1px solid var(--line)}
+  .cal .d.pad{background:transparent;border-color:transparent}
+  .cal .d.on{color:#fff;font-weight:500;cursor:pointer;border-color:transparent;
+             background:var(--acc);
+             box-shadow:-2px -2px 5px var(--sl), 3px 3px 8px var(--acc-sh)}
+  .cal .d.on:hover{filter:brightness(1.15)}
+  .cal .d.today{outline:2px solid var(--acc);outline-offset:2px}
+  .cal .d small{position:absolute;bottom:3px;font-size:7px;opacity:.8}
+  .caltip{font-size:11px;font-weight:300;color:var(--soft);min-height:18px;margin-bottom:18px;
+          font-variant-numeric:tabular-nums;line-height:1.5}
+
+  .hist{border-radius:16px;padding:13px 16px;margin-bottom:9px;background:var(--card);
+        border:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:4px 12px;
+        text-align:left;font-size:11.5px;font-weight:300;font-variant-numeric:tabular-nums}
+  .hist b{font-size:12.5px;font-weight:500}
+  .hist .r{color:var(--acc)}
+  .hist span{color:var(--soft)}
+  .hist .r{text-align:right;font-weight:400}
+  .empty{font-size:11.5px;color:var(--soft);padding:14px 2px;font-weight:300}
+
+  /* ---------- แดชบอร์ดแบบกระชับ ให้พอดีความสูงคอลัมน์ ---------- */
+  #paneB .head{margin:14px 4px 8px}
+  #paneB .kpi{gap:8px;margin-bottom:12px}
+  #paneB .kpi div{padding:10px 4px;border-radius:14px}
+  #paneB .kpi b{font-size:17px}
+  #paneB .bars{height:66px;padding:9px 11px;margin-bottom:5px}
+  #paneB .cap{margin-bottom:12px}
+  #paneB .calnav{margin-bottom:8px}
+  #paneB .calnav button{width:32px;height:32px;font-size:14px}
+  #paneB .cal{gap:4px;margin-bottom:8px}
+  #paneB .cal .d{aspect-ratio:auto;height:27px;border-radius:8px;font-size:10.5px}
+  #paneB .cal .dow{font-size:8.5px;padding-bottom:1px}
+  #paneB .caltip{margin-bottom:12px;min-height:16px}
+  #paneB .hist{padding:9px 12px;margin-bottom:6px;border-radius:13px;gap:2px 10px;font-size:11px}
+  #paneB .hist b{font-size:11.5px}
+  #paneB .addBtn{padding:11px}
+
+  /* ---------- สวิตช์ ---------- */
+  .toggles{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;margin-top:clamp(20px,3vh,28px)}
+  .toggle{display:inline-flex;align-items:center;gap:11px;cursor:pointer;font-size:13px;
+          font-weight:300;color:var(--soft);user-select:none}
+  .toggle input{position:absolute;opacity:0;width:0;height:0}
+  .track{width:50px;height:28px;border-radius:999px;position:relative;flex:none;
+         background:rgba(31,33,38,.16);transition:var(--step)}
+  .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;
+                border-radius:50%;background:#fff;transition:var(--step);
+                box-shadow:0 1px 3px rgba(31,33,38,.28)}
+  .toggle input:checked + .track{background:var(--acc)}
+  .toggle input:checked + .track::after{transform:translateX(22px);background:#fff}
+  .toggle input:checked ~ span:last-child{color:var(--ink)}
+  .toggle input:focus-visible + .track{outline:2px solid var(--ink);outline-offset:3px}
+
+  .hint{margin-top:20px;font-size:10.5px;font-weight:300;letter-spacing:.03em;color:var(--soft);
+        line-height:1.85;opacity:.85}
+
+  /* ================= ป๊อปอัพสรุป ================= */
+  #modal{position:fixed;inset:0;background:rgba(58,66,86,.42);backdrop-filter:blur(6px);
+         display:none;align-items:center;justify-content:center;padding:18px;z-index:30}
+  #modal.show{display:flex;animation:fade .3s ease}
+  @keyframes fade{from{opacity:0}}
+  .card{background:#fff;border-radius:26px;padding:26px 24px;width:100%;max-width:450px;
+        max-height:88vh;overflow:auto;text-align:left;color:var(--ink);
+        box-shadow:0 24px 60px rgba(31,33,38,.3);
+        animation:rise .38s cubic-bezier(.2,.9,.3,1)}
+  @keyframes rise{from{transform:translateY(22px) scale(.96);opacity:0}}
+  .card h2{font-size:23px;font-weight:500;letter-spacing:-.01em;line-height:1.25}
+  .card .sub{font-size:11px;font-weight:300;color:var(--soft);margin-bottom:20px;letter-spacing:.03em}
+  .big{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:20px}
+  .big div{border-radius:16px;padding:14px 4px;text-align:center;background:#f4f5f7}
+  .big b{display:block;font-size:18px;font-weight:500;color:var(--acc);
+         font-variant-numeric:tabular-nums;line-height:1.2}
+  .big i{font-style:normal;font-size:8.5px;font-weight:300;letter-spacing:.04em;color:var(--soft)}
+  table{width:100%;border-collapse:collapse;font-size:12px;font-weight:300;
+        font-variant-numeric:tabular-nums}
+  th{text-align:left;font-size:9px;letter-spacing:.06em;color:var(--soft);padding:0 0 9px;
+     font-weight:400}
+  th:not(:first-child),td:not(:first-child){text-align:right}
+  td{padding:10px 0;border-top:1px solid rgba(120,133,160,.16)}
+  td:first-child{font-weight:400;padding-right:10px}
+  tfoot td{font-weight:500;border-top:1.5px solid rgba(120,133,160,.4)}
+  .note{margin-top:18px;font-size:10.5px;line-height:1.85;color:var(--soft);font-weight:300}
+  .card .close{width:100%;margin-top:20px;padding:15px;font-size:14.5px;font-weight:500;color:#fff;
+               border-color:transparent;background:var(--acc);border-radius:20px;
+               box-shadow:-5px -5px 12px rgba(255,255,255,.5), 6px 7px 18px var(--acc-sh)}
+
+  /* ================= iPad แนวตั้ง (700–939px) ================= */
+  @media (min-width:700px) and (max-width:939px){
+    .wrap{max-width:900px;display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start}
+    .stage{grid-column:1 / -1}
+    .panel{grid-column:1;margin-top:10px}
+    #side{grid-column:2;margin-top:10px}
+    #clock{font-size:clamp(112px,15vw,168px)}
+    h1{font-size:clamp(34px,4.6vw,52px)}
+    .mini{grid-template-columns:repeat(2,1fr)}
+    .controls button{padding:15px 22px}          /* เป้าแตะใหญ่ขึ้นสำหรับนิ้ว */
+    .stepper button{width:46px;height:46px}
+    .cnt button{width:34px;height:34px}
+  }
+
+  /* ================= จอคอม ================= */
+  @media (min-width:940px){
+    body{padding:clamp(30px,4.5vh,56px) 28px;justify-content:center;overflow:hidden}
+    .wrap{max-width:1120px;display:grid;grid-template-columns:410px minmax(0,1fr);
+          gap:34px;align-items:center;align-content:center;justify-content:center;
+          margin:auto;min-height:0}
+    .stage{grid-column:2;grid-row:1 / span 2;gap:2px;align-self:center}
+    .stage .hint{max-width:430px}
+    #clock{font-size:clamp(102px,10.5vw,152px)}
+    h1{font-size:clamp(34px,4vw,54px)}
+    h1.long{font-size:clamp(26px,3vw,40px)}
+    .panel{grid-column:1;grid-row:1;margin-top:0}
+    #side{grid-column:1;grid-row:2;margin-top:20px}
+    .panel,#side{max-height:calc(100vh - clamp(76px,10vh,124px));overflow-y:auto;
+                 min-height:0;text-align:center;padding:2px 6px 8px 2px;scrollbar-width:none;
+                 overscroll-behavior:contain}
+    .panel::-webkit-scrollbar,#side::-webkit-scrollbar{width:0;height:0}
+    .panel .head:first-of-type,#side .head:first-of-type{margin-top:2px}
+    .tabs{position:sticky;top:0;z-index:4}
+  }
+  @media (min-width:1180px){
+    .wrap{max-width:1360px;grid-template-columns:400px minmax(0,1.5fr) 310px;
+          grid-template-rows:1fr;gap:30px;align-items:center}
+    /* สามคอลัมน์เริ่มที่เส้นเดียวกัน สูงตามเนื้อหา แล้วทั้งก้อนลอยกลางจอ
+       (ที่ว่างบน-ล่างเท่ากันเสมอ) */
+    .wrap{align-items:stretch;align-content:center}
+    .stage,.panel,#side{height:auto;max-height:calc(100vh - clamp(76px,10vh,124px));
+                        min-height:0;align-self:stretch;display:flex;flex-direction:column;
+                        margin-top:0}
+    .panel,#side{overflow-y:auto}
+    /* ไล่จางที่ขอบล่างเมื่อยังมีเนื้อหาต่อ — บอกใบ้ว่าเลื่อนลงได้ */
+    .panel.more,#side.more{
+      -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 42px),transparent);
+              mask-image:linear-gradient(180deg,#000 calc(100% - 42px),transparent)}
+    .stage{grid-column:2;grid-row:1;justify-content:flex-start;overflow:hidden}
+    .stage .brand{flex:none;margin:0 auto clamp(10px,2vh,22px)}
+    .stage > .th{margin-top:auto}      /* ดันบล็อกนาฬิกาให้กึ่งกลางระหว่างโลโก้กับขอบล่าง */
+    .stage > .hint{margin-bottom:auto}
+    .panel{grid-column:1;grid-row:1;justify-content:flex-start}
+    #side{grid-column:3;grid-row:1;justify-content:flex-start}
+    #side .rows{margin:0}
+    #side .val{min-width:84px;font-size:18px}
+    #clock{font-size:clamp(116px,9.2vw,172px)}
+    h1{font-size:clamp(38px,3.4vw,58px)}
+  }
+  @media (min-width:1500px){
+    .wrap{max-width:1500px;grid-template-columns:440px minmax(0,1.7fr) 330px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div id="bar"></div>
+
+<div class="wrap">
+ <div class="stage">
+  <div class="brand">
+    <svg viewBox="0 0 34 24" aria-hidden="true">
+      <path d="M2 12h5.2l3-8 4.4 16 3.6-11 2.6 6h9.2"/>
+    </svg>
+    <div class="bw"><b>Cadence</b><i>v1.01 · จับเวลา · ยกเวท · ติดตามผล</i></div>
+  </div>
+  <div id="bigfig"></div>
+  <p class="th" id="thai">พร้อมเริ่ม</p>
+  <h1 id="phase">Ready</h1>
+  <div id="clock">00:30</div>
+  <div id="round">Round 1/6</div>
+  <p id="cue"></p>
+  <div class="meta">
+    <span class="chip" id="c-total"></span>
+    <span class="chip" id="c-left"></span>
+    <span class="chip" id="c-kcal"></span>
+    <span class="chip" id="c-ton"></span>
+  </div>
+
+  <div class="controls">
+    <button class="nav" id="prevBtn" aria-label="ย้อนกลับ"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>ย้อน</span></button>
+    <button id="startBtn" class="primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z"/></svg><span>เริ่ม</span></button>
+    <button class="nav" id="skipBtn" aria-label="ข้าม"><span>ข้าม</span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button class="nav" id="resetBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 5v6h-6"/></svg><span>เริ่มใหม่</span></button>
+  </div>
+
+  <div class="toggles">
+    <label class="toggle"><input type="checkbox" id="sound" checked><span class="track"></span>
+      <span>เสียงบี๊บ</span></label>
+    <label class="toggle"><input type="checkbox" id="voice" checked><span class="track"></span>
+      <span>เสียงพูดบอกท่า</span></label>
+  </div>
+
+  <p class="hint">Space = เริ่ม/หยุด · R = เริ่มใหม่ · ←/→ = ย้อน/ข้าม<br>ปุ่ม L/R = ท่าข้างเดียว (ทำซ้ายแล้วขวาในหนึ่งรอบ)<br>
+     ค่าตั้งทั้งหมดถูกบันทึกอัตโนมัติ · เสียงทำงานต่อแม้สลับแท็บ<br>
+     <span id="iosTip"></span></p>
+ </div>
+
+  <div class="panel" id="panel">
+    <div class="tabs">
+      <button id="tabA" class="on">โปรแกรม · Setup</button>
+      <button id="tabB">สถิติ · Dashboard</button>
+    </div>
+
+    <div id="paneA">
+    <div class="head"><span>โปรแกรม · Presets</span><span class="sm" id="saveState"></span></div>
+    <div class="lockable">
+      <div class="tpl" id="tpl"></div>
+      <div class="preset">
+        <button id="presetBtn" class="empty"><span>— เลือกโปรแกรมที่บันทึกไว้ —</span>
+          <svg class="ic cv" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button>
+        <button id="delP" class="danger" aria-label="ลบโปรแกรม"><svg class="ic" viewBox="0 0 24 24">
+          <path d="M4 7h16"/><path d="M9.5 7V4.8h5V7"/><path d="M6.4 7l.9 12.2h9.4L17.6 7"/></svg></button>
+      </div>
+      <div class="prow">
+        <input id="presetName" placeholder="ตั้งชื่อโปรแกรม เช่น แขน+ไหล่" maxlength="30">
+        <button id="saveP" class="accent"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></svg><span>บันทึก</span></button>
+      </div>
+    </div>
+
+    <div class="head"><span>ท่าเล่นแต่ละรอบ</span><span id="roundSum"></span></div>
+    <div class="lockable">
+      <div id="list"></div>
+      <button class="addBtn" id="addBtn">+ เพิ่มท่า</button>
+
+    </div>
+
+    </div><!-- /paneA -->
+
+    <div id="paneB" style="display:none">
+      <div class="goal">
+        <p id="goalTxt"></p>
+        <div class="gtrack"><div id="goalBar"></div></div>
+        <p class="gsub" id="restTxt"></p>
+      </div>
+      <div class="head"><span>สมดุลการฝึก · 7 วัน</span></div>
+      <p class="bal" id="balTxt"></p>
+      <p class="balw" id="balWarn"></p>
+      <div class="head"><span>สรุปภาพรวม</span><span class="sm" id="streak"></span></div>
+      <div class="kpi" id="kpi"></div>
+
+      <div class="bars" id="bars"></div>
+      <p class="cap" id="barsCap"></p>
+
+      <div class="calnav">
+        <button id="calPrev" aria-label="เดือนก่อน">‹</button>
+        <b id="calLabel"></b>
+        <button id="calNext" aria-label="เดือนถัดไป">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <p class="caltip" id="calTip">แตะวันที่มีสีเพื่อดูรายละเอียด</p>
+
+      <div class="head"><span>ประวัติล่าสุด</span><span class="sm" id="weekSum"></span></div>
+      <div id="hist"></div>
+        <div class="head"><span>สำรองข้อมูล · Backup</span></div>
+      <div class="io">
+        <button id="expBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11"/>
+          <path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg><span>ดาวน์โหลด</span></button>
+        <button id="impBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4"/>
+          <path d="M7.5 8.5L12 4l4.5 4.5"/><path d="M5 19h14"/></svg><span>นำเข้า</span></button>
+      </div>
+      <input type="file" id="impFile" accept="application/json,.json" hidden>
+      <p class="iomsg" id="ioMsg">ข้อมูลเก็บอยู่ในเบราว์เซอร์เครื่องนี้เท่านั้น — ควรดาวน์โหลดสำรองไว้เป็นระยะ</p>
+      <button class="addBtn" id="clearH">ล้างประวัติทั้งหมด</button>
+    </div>
+  </div>
+
+  <div id="side">
+    <div class="head"><span>ตั้งค่า · Settings</span></div>
+    <div class="lockable">
+    <details class="sec" open data-sec="w">
+      <summary><span>การออกกำลังกาย · Workout</span><svg class="ic cv" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary>
+      <div class="rows">
+      <div class="row">
+        <label>Break Duration · พัก</label>
+        <div class="stepper">
+          <button data-k="brk" data-d="-1" aria-label="ลดเวลาพัก">−</button>
+          <input class="val" id="v-brk" data-k="brk" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="brk" data-d="1" aria-label="เพิ่มเวลาพัก">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Warm-up · วอร์มอัพ (0 = ปิด)</label>
+        <div class="stepper">
+          <button data-k="warm" data-d="-1" aria-label="ลดเวลาวอร์มอัพ">−</button>
+          <input class="val" id="v-warm" data-k="warm" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="warm" data-d="1" aria-label="เพิ่มเวลาวอร์มอัพ">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Cool-down · คูลดาวน์ (0 = ปิด)</label>
+        <div class="stepper">
+          <button data-k="cool" data-d="-1" aria-label="ลดเวลาคูลดาวน์">−</button>
+          <input class="val" id="v-cool" data-k="cool" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="cool" data-d="1" aria-label="เพิ่มเวลาคูลดาวน์">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Get Ready · ช่วงเว้นก่อนเปลี่ยน</label>
+        <div class="stepper">
+          <button data-k="ready" data-d="-1" aria-label="ลดช่วงเว้น">−</button>
+          <input class="val" id="v-ready" data-k="ready" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="ready" data-d="1" aria-label="เพิ่มช่วงเว้น">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Weekly Goal · เป้าหมายต่อสัปดาห์</label>
+        <div class="stepper">
+          <button data-k="goal" data-d="-1" aria-label="ลดเป้าหมาย">−</button>
+          <input class="val" id="v-goal" data-k="goal" inputmode="numeric" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="goal" data-d="1" aria-label="เพิ่มเป้าหมาย">+</button>
+        </div>
+      </div>
+      </div>
+    </details>
+    <details class="sec" data-sec="p">
+      <summary><span>ข้อมูลส่วนบุคคล · Personal</span><svg class="ic cv" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></summary>
+      <div class="rows">
+      <div class="row">
+        <label>Sex · เพศ</label>
+        <div class="seg">
+          <button data-sex="m" id="sex-m">ชาย · Male</button>
+          <button data-sex="f" id="sex-f">หญิง · Female</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Age · อายุ (ปี)</label>
+        <div class="stepper">
+          <button data-k="age" data-d="-1" aria-label="ลดอายุ">−</button>
+          <input class="val" id="v-age" data-k="age" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="age" data-d="1" aria-label="เพิ่มอายุ">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Height · ส่วนสูง (ซม.)</label>
+        <div class="stepper">
+          <button data-k="cm" data-d="-1" aria-label="ลดส่วนสูง">−</button>
+          <input class="val" id="v-cm" data-k="cm" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="cm" data-d="1" aria-label="เพิ่มส่วนสูง">+</button>
+        </div>
+      </div>
+      <div class="row">
+        <label>Body Weight · น้ำหนักตัว (กก.)</label>
+        <div class="stepper">
+          <button data-k="kg" data-d="-1" aria-label="ลดน้ำหนักตัว">−</button>
+          <input class="val" id="v-kg" data-k="kg" inputmode="decimal" aria-label="แก้ค่า" spellcheck="false">
+          <button data-k="kg" data-d="1" aria-label="เพิ่มน้ำหนักตัว">+</button>
+        </div>
+        <p class="bmr" id="v-bmr"></p>
+      </div>
+      </div>
+    </details>
+    </div>
+  </div>
+</div>
+
+<div id="ppicker" role="dialog" aria-label="โปรแกรมที่บันทึกไว้">
+  <div id="ppList"></div>
+</div>
+
+<div id="picker" role="dialog" aria-label="เลือกท่า">
+  <div class="pk-head">
+    <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+    <input id="pkQ" placeholder="พิมพ์ชื่อท่า เช่น curl, สควอท, เดิน" spellcheck="false" autocomplete="off">
+  </div>
+  <div id="pkList"></div>
+</div>
+
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="sumTitle">
+  <div class="card">
+    <h2 id="sumTitle">Workout Complete 🎉</h2>
+    <p class="sub" id="sumSub"></p>
+    <div class="big" id="sumBig"></div>
+    <table id="sumTable"></table>
+    <p class="note" id="sumNote"></p>
+    <button class="close" id="sumClose"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l4.8 4.8L19.5 7"/></svg><span>ปิด</span></button>
+  </div>
+</div>
+
+<script>
+/* ================= ภาพท่าออกกำลังกาย (SVG วาดในไฟล์) ================= */
+const H  = (x,y,r=6.5) => '<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>';
+const P  = (...pts) => '<path d="M'+pts.map(p=>p[0]+' '+p[1]).join('L')+'"/>';
+const DBh= (x,y) => '<path d="M'+(x-5)+' '+y+'h10"/><g class="f"><circle cx="'+(x-6.5)+'" cy="'+y+'" r="3.1"/><circle cx="'+(x+6.5)+'" cy="'+y+'" r="3.1"/></g>';
+const DBv= (x,y) => '<path d="M'+x+' '+(y-5)+'v10"/><g class="f"><circle cx="'+x+'" cy="'+(y-6.5)+'" r="3.1"/><circle cx="'+x+'" cy="'+(y+6.5)+'" r="3.1"/></g>';
+const AR = (d) => '<path class="ar" d="'+d+'"/>';        // ลูกศรบอกทิศการเคลื่อนไหว
+const BENCH = P([18,74],[82,74]) + P([28,74],[28,90]) + P([72,74],[72,90]);
+const FLOOR = '<path class="gr" d="M10 92h80"/>';
+
+// ยืนตรง (มองด้านหน้า)
+const STAND = H(50,14) + P([50,21],[50,50]) + P([50,50],[43,71],[42,89]) + P([50,50],[57,71],[58,89]);
+// ยืนมองด้านข้าง (หันขวา)
+const SIDE  = H(54,14) + P([52,21],[48,50]) + P([48,50],[46,71],[44,89]) + P([48,50],[54,70],[56,89]);
+
+const FIG = [];
+// 0 Curls — งอศอกขึ้น
+FIG[0] = FLOOR+STAND + P([44,28],[40,46],[45,34]) + P([56,28],[60,46],[55,34])
+       + DBh(45,34) + DBh(55,34) + AR('M34 44q-3-9 4-14');
+// 1 Hammer Curls — จับดัมเบลแนวตั้ง
+FIG[1] = FLOOR+STAND + P([44,28],[40,46],[45,34]) + P([56,28],[60,46],[55,34])
+       + DBv(45,34) + DBv(55,34) + AR('M34 44q-3-9 4-14');
+// 2 Dumbbell Flys — นอนกางแขน
+FIG[2] = BENCH + H(24,66) + P([31,67],[62,67]) + P([62,67],[74,76])
+       + P([38,66],[32,48]) + P([38,66],[48,48]) + DBh(32,45) + DBh(48,45)
+       + AR('M26 40q6-8 14-4') + AR('M56 40q-6-8-14-4');
+// 3 Dumbbell Press — นอนดันขึ้น
+FIG[3] = BENCH + H(24,66) + P([31,67],[62,67]) + P([62,67],[74,76])
+       + P([38,66],[36,50],[38,42]) + P([38,66],[46,50],[44,42])
+       + DBh(38,40) + DBh(48,40) + AR('M56 46v-12');
+// 4 Modified Pushup — วิดพื้นเข่าตั้ง
+FIG[4] = FLOOR + H(76,50) + P([70,54],[40,64]) + P([40,64],[30,80]) + P([30,80],[46,84])
+       + P([68,55],[70,80]) + P([46,66],[40,80]) + AR('M84 62v-12');
+// 5 Wrist Curls — นั่งวางแขนบนขา
+FIG[5] = FLOOR + P([26,66],[62,66]) + P([26,66],[26,88]) + H(60,26) + P([58,33],[56,60])
+       + P([56,40],[40,58],[30,60]) + DBh(28,58) + AR('M24 50q-4-6 2-9');
+// 6 Wrist Twist — บิดข้อมือ
+FIG[6] = FLOOR + P([26,66],[62,66]) + P([26,66],[26,88]) + H(60,26) + P([58,33],[56,60])
+       + P([56,40],[40,58],[30,58]) + DBv(28,58)
+       + AR('M18 50a9 9 0 1 0 9-9') ;
+// 7 Seated Dumbbell Press — นั่งดันเหนือหัว
+FIG[7] = FLOOR + P([34,62],[62,62]) + P([62,62],[62,88]) + P([34,62],[34,44])
+       + H(44,24) + P([44,31],[44,60]) + P([38,36],[32,26]) + P([50,36],[56,26])
+       + DBh(32,22) + DBh(56,22) + AR('M68 34v-12');
+// 8 Rear Deltoid Raises — ก้มกางแขนหลัง
+FIG[8] = FLOOR + H(74,34) + P([68,38],[42,44]) + P([42,44],[40,68],[38,88])
+       + P([42,44],[50,68],[52,88]) + P([60,40],[58,58]) + P([60,40],[76,54])
+       + DBh(58,60) + DBh(78,56) + AR('M86 44q4 8-4 12');
+// 9 Lateral Raises — กางแขนออกข้าง
+FIG[9] = FLOOR+STAND + P([44,28],[26,32]) + P([56,28],[74,32])
+       + DBh(24,34) + DBh(76,34) + AR('M18 46q-2-10 6-14') + AR('M82 46q2-10-6-14');
+// 10 Front Raises — ยกแขนไปหน้า (มองข้าง)
+FIG[10]= FLOOR+SIDE + P([52,30],[74,38]) + DBh(76,38) + AR('M84 46q4-12-4-16');
+// 11 Bent Over Row — ก้มดึง
+FIG[11]= FLOOR + H(76,36) + P([70,40],[40,48]) + P([40,48],[38,70],[36,88])
+       + P([40,48],[50,70],[52,88]) + P([60,44],[60,62],[54,52])
+       + DBh(54,52) + AR('M70 62v-12');
+// 12 Seated Bent Over Row — นั่งดึง
+FIG[12]= FLOOR + P([28,68],[58,68]) + P([28,68],[28,88]) + H(66,34)
+       + P([62,40],[46,56]) + P([46,56],[62,64]) + P([56,46],[52,58],[44,52])
+       + DBh(42,52) + AR('M32 46q-10 4-4 12');
+// 13 Shrugs — ยักไหล่
+FIG[13]= FLOOR+STAND + P([44,28],[41,52]) + P([56,28],[59,52]) + DBv(40,56) + DBv(60,56)
+       + AR('M32 34v-9') + AR('M68 34v-9');
+// 14 Glute Bridge — สะพานสะโพก
+FIG[14]= FLOOR + H(22,74) + P([29,73],[52,60]) + P([52,60],[62,74],[62,88])
+       + P([36,70],[34,86]) + DBh(52,54) + AR('M52 46v-10');
+// 15 RDL — ก้มพับสะโพก
+FIG[15]= FLOOR + H(74,32) + P([68,36],[42,46]) + P([42,46],[42,70],[42,88])
+       + P([58,40],[58,64]) + DBh(58,66) + AR('M76 52q10 8 0 16');
+// 16 Chair Squat — ย่อนั่งเก้าอี้
+FIG[16]= FLOOR + P([64,66],[84,66]) + P([84,66],[84,88]) + H(44,26)
+       + P([44,33],[52,56]) + P([52,56],[70,58]) + P([70,58],[70,86])
+       + P([48,40],[42,58]) + DBv(40,60) + AR('M28 50v14');
+// 17 Standing Calf Raise — เขย่งปลายเท้า
+FIG[17]= FLOOR + H(50,14) + P([50,21],[50,50]) + P([50,50],[44,72],[42,86])
+       + P([50,50],[56,72],[58,86]) + P([38,86],[46,86]) + P([54,86],[62,86])
+       + P([44,28],[40,52]) + P([56,28],[60,52]) + DBv(38,56) + DBv(62,56)
+       + AR('M28 62v-12');
+// 18 Dead Bug — นอนหงายยกแขนขาสลับ
+FIG[18]= FLOOR + H(22,80) + P([29,80],[62,80]) + P([40,80],[38,60],[46,54])
+       + P([54,80],[68,66]) + P([34,80],[30,62]) + AR('M74 60q6 8-2 14');
+// 19 Bird Dog — คลานยื่นแขนขา
+FIG[19]= FLOOR + H(74,44) + P([68,48],[38,52]) + P([62,50],[62,86]) + P([42,52],[42,86])
+       + P([70,46],[88,36]) + P([40,54],[20,42]) + AR('M88 28v-8') + AR('M16 34v-8');
+// 20 Side Plank — แพลงก์ตะแคง
+FIG[20]= FLOOR + H(76,36) + P([70,40],[30,84]) + P([30,84],[24,84])
+       + P([70,42],[68,60],[62,84]) + P([72,38],[74,20]) + AR('M46 74q-8-6-2-12');
+
+// ---- คาร์ดิโอ ----
+// 21 Walking
+FIG[21]= FLOOR + H(52,16) + P([50,23],[48,52]) + P([48,52],[38,72],[34,88])
+       + P([48,52],[60,70],[64,88]) + P([50,30],[42,46]) + P([50,30],[60,44])
+       + AR('M72 30h16');
+// 22 Farmer's Walk
+FIG[22]= FLOOR + H(52,15) + P([50,22],[48,50]) + P([48,50],[38,70],[34,88])
+       + P([48,50],[60,70],[64,88]) + P([44,28],[38,52]) + P([54,28],[60,52])
+       + DBv(37,58) + DBv(61,58) + AR('M76 30h14');
+// 23 Step-up
+FIG[23]= FLOOR + P([58,74],[88,74]) + P([58,74],[58,90]) + H(44,20) + P([44,27],[44,52])
+       + P([44,52],[56,62],[64,72]) + P([44,52],[38,72],[36,88]) + P([40,32],[32,48])
+       + P([48,32],[56,44]) + AR('M74 60v-14');
+
+// 24 Step Jacks — ก้าวออกข้างพร้อมกางแขน (แรงกระแทกต่ำ)
+FIG[24]= FLOOR + H(50,18) + P([50,25],[50,54]) + P([50,54],[50,86]) + P([50,54],[68,80],[72,88])
+       + P([50,30],[32,20]) + P([50,30],[68,20]) + AR('M78 40q6-12-4-18') + AR('M22 40q-6-12 4-18');
+// 25 Side Step to Knee Strike — ก้าวข้างแล้วยกเข่า
+FIG[25]= FLOOR + H(48,16) + P([48,23],[48,52]) + P([48,52],[38,72],[36,88])
+       + P([48,52],[64,54],[58,68]) + P([44,30],[34,42],[44,48]) + P([52,30],[62,42],[54,48])
+       + AR('M74 58q8-10 0-18') + AR('M22 78h-10');
+// 26 Step Touch Punch — ก้าวชิดชก
+FIG[26]= FLOOR + H(48,16) + P([48,23],[48,52]) + P([48,52],[38,72],[34,88])
+       + P([48,52],[58,72],[62,88]) + P([44,30],[36,44],[46,46]) + P([52,30],[74,32])
+       + AR('M80 32h12') + AR('M26 82h-10');
+// 27 Knee Strike — ยกเข่ากระแทกพร้อมดึงแขนลง
+FIG[27]= FLOOR + H(50,15) + P([50,22],[50,50]) + P([50,50],[42,72],[40,88])
+       + P([50,50],[62,50],[56,64]) + P([44,28],[38,20],[44,34]) + P([56,28],[62,20],[56,34])
+       + AR('M72 56q8-8 0-16');
+// 28 Side Step to Butt Kick — ก้าวข้างเตะส้นไปหลัง
+FIG[28]= FLOOR + H(50,16) + P([50,23],[50,52]) + P([50,52],[42,74],[40,88])
+       + P([50,52],[62,66],[54,60]) + P([46,30],[34,40]) + P([54,30],[66,40])
+       + AR('M70 68q10-6 4-14') + AR('M24 80h-10');
+// 29 Side Knee Crunch — ยกเข่าแตะศอกด้านข้าง
+FIG[29]= FLOOR + H(52,17) + P([52,24],[48,52]) + P([48,52],[40,72],[38,88])
+       + P([48,52],[64,56],[62,44]) + P([56,30],[68,38],[62,46]) + P([48,30],[36,38])
+       + AR('M76 46q6-8-2-14');
+// 30 Step to Half Squat — ก้าวออกย่อครึ่ง
+FIG[30]= FLOOR + H(50,22) + P([50,29],[50,54]) + P([50,54],[34,68],[32,88])
+       + P([50,54],[66,68],[68,88]) + P([46,34],[40,52],[50,50]) + P([54,34],[60,52],[50,50])
+       + AR('M78 52v14');
+// 31 Front Kick — เตะเท้าไปข้างหน้า
+FIG[31]= FLOOR + H(44,16) + P([44,23],[46,52]) + P([46,52],[42,72],[40,88])
+       + P([46,52],[62,54],[80,52]) + P([42,30],[34,42],[42,44]) + P([48,30],[56,38],[48,42])
+       + AR('M84 44h10');
+
+const figSVG = (i,cls) => '<svg class="fig '+(cls||'')+'" viewBox="0 0 100 100" '
+  + 'aria-hidden="true">'+ (FIG[i] || '') +'</svg>';
+
+/* ================= exercise library =================
+   [ ชื่อ, ไทย, MET พื้นฐาน, จำนวนดัมเบลที่ถือ (0 = บอดี้เวท) ] */
+const LIB = [
+  ['Curls','ไบเซ็ปเคิร์ล',3.5,2],
+  ['Hammer Curls','แฮมเมอร์เคิร์ล',3.5,2],
+  ['Dumbbell Flys','เชสต์ฟลาย',4.0,2],
+  ['Dumbbell Press','ดัมเบลเพรส อก',5.0,2],
+  ['Modified Pushup','วิดพื้นแบบง่าย',3.8,0],
+  ['Wrist Curls','ริสต์เคิร์ล',2.8,2],
+  ['Dumbbell Wrist Twist','บิดข้อมือ',2.8,2],
+  ['Seated Dumbbell Press','ดันไหล่ท่านั่ง',4.5,2],
+  ['Dumbbell Rear Deltoid Raises','ไหล่หลัง',3.5,2],
+  ['Lateral Raises','ยกข้าง',3.5,2],
+  ['Front Raises','ยกหน้า',3.5,2],
+  ['Dumbbell Bent Over Row','โรว์ก้มตัว',5.0,2],
+  ['Seated Bent Over Row','โรว์ท่านั่ง',4.5,2],
+  ['Dumbbell Shrugs','ยักไหล่',3.5,2],
+  ['Glute Bridge','สะพานสะโพก',3.5,1],
+  ['Dumbbell Romanian Deadlift','อาร์ดีแอล',5.0,2],
+  ['Chair Squat / Sit-to-Stand','สควอทเก้าอี้',4.5,2],
+  ['Standing Calf Raise','เขย่งน่อง',3.0,2],
+  ['Dead Bug','เดดบัก',3.0,0],
+  ['Bird Dog','เบิร์ดด็อก',3.0,0],
+  ['Side Plank','แพลงก์ข้าง',3.0,0],
+  // ---- คาร์ดิโอ (index 21 เป็นต้นไป) ----
+  ['Walking','เดิน',3.5,0],
+  ['Farmer\'s Walk','เดินถือดัมเบล',4.5,2],
+  ['Step-up','ก้าวขึ้นสเต็ป',5.5,0],
+  ['Step Jacks','สเต็ปแจ็ค',5.5,0],
+  ['Side Step to Knee Strike','ก้าวข้างยกเข่า',6.5,0],
+  ['Step Touch Punch','ก้าวชิดชก',5.0,0],
+  ['Knee Strike','ยกเข่ากระแทก',6.0,0],
+  ['Side Step to Butt Kick','ก้าวข้างเตะส้น',5.5,0],
+  ['Side Knee Crunch','ยกเข่าแตะศอกข้าง',5.0,0],
+  ['Step to Half Squat','ก้าวออกย่อครึ่ง',5.0,0],
+  ['Front Kick','เตะหน้า',6.0,0]
+];
+const CARDIO = 21, WALK = 21, FWALK = 22;   // index กลุ่มคาร์ดิโอ
+const LONG = new Set([21,22,23]);           // คาร์ดิโอแบบต่อเนื่อง (ตั้งเวลายาว)
+const MET_REST = 1.8, LOAD_K = 1.2, KEY = 'workout-timer-v1', VERSION = '1.01';
+const CAT = {                       // หมวดของแต่ละท่า
+  push:new Set([2,3,4,7,9,10]), pull:new Set([0,1,5,6,8,11,12,13]),
+  legs:new Set([14,15,16,17]),  core:new Set([18,19,20])
+};
+const catOf = ex => ex >= 21 ? 'cardio'
+  : CAT.push.has(ex) ? 'push' : CAT.pull.has(ex) ? 'pull'
+  : CAT.legs.has(ex) ? 'legs' : CAT.core.has(ex) ? 'core' : 'other';
+const CATTH = {push:'ดัน', pull:'ดึง', legs:'ขา', core:'แกนกลาง', cardio:'คาร์ดิโอ', other:'อื่นๆ'};
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : 0;
+const UNI = new Set([19,20]);   // ท่าที่ปกติต้องทำทีละข้าง: Bird Dog, Side Plank
+
+/* ================= วิธีเล่นแต่ละท่า ================= */
+/* m = กล้ามเนื้อหลัก, s = ขั้นตอน, t = ข้อควรระวัง/เคล็ดลับ */
+const HOW = [
+{m:'ไบเซ็ปส์ (แขนหน้า)',s:['ยืนตรง เท้ากว้างเท่าสะโพก ถือดัมเบลข้างลำตัว ฝ่ามือหันไปข้างหน้า','หนีบศอกแนบข้างลำตัว งอศอกยกดัมเบลขึ้นหาไหล่ 1–2 วินาที','บีบกล้ามค้างไว้ครู่หนึ่ง แล้วลดลงช้าๆ 2–3 วินาทีจนแขนเกือบเหยียดสุด'],t:'อย่าเหวี่ยงตัวหรือแอ่นหลังช่วย ถ้าต้องโยกแปลว่าน้ำหนักมากเกินไป'},
+{m:'ไบเซ็ปส์ + เบรเคียลิส (แขนหนา)',s:['ยืนตรง ถือดัมเบลแนวตั้ง ฝ่ามือหันเข้าหาลำตัวเหมือนจับค้อน','หนีบศอกไว้ งอศอกยกขึ้นโดยคงมุมข้อมือไว้เท่าเดิมตลอด','ลดลงช้าๆ จนแขนเกือบตรง'],t:'ท่านี้ลงน้ำหนักที่แขนท่อนล่างมากกว่า Curl ปกติ ช่วยให้แขนดูหนาขึ้น'},
+{m:'อกส่วนกลาง',s:['นอนหงายบนม้านั่งหรือพื้น เท้าวางมั่นคง ถือดัมเบลเหนืออก แขนเกือบตรง ศอกงอเล็กน้อย','กางแขนออกด้านข้างช้าๆ เป็นวงโค้ง จนรู้สึกตึงที่หน้าอก','บีบอกดึงดัมเบลกลับขึ้นมาชนกันด้านบนตามวงโค้งเดิม'],t:'ห้ามเหยียดศอกตรงเป๊ะและอย่าลงลึกเกินจนไหล่เจ็บ ใช้น้ำหนักเบากว่าท่าดัน'},
+{m:'อก + ไทรเซ็ปส์ + ไหล่หน้า',s:['นอนหงาย ถือดัมเบลระดับอก ศอกทำมุมประมาณ 45 องศากับลำตัว','ดันดัมเบลขึ้นตรงๆ จนแขนเกือบเหยียดสุด','ลดลงช้าๆ จนศอกต่ำกว่าระดับลำตัวเล็กน้อย'],t:'เก็บสะบักไว้กับเบาะ อย่าให้ไหล่ลอยขึ้นตามตอนดัน'},
+{m:'อก + ไทรเซ็ปส์ + แกนกลาง',s:['คุกเข่าลง มือวางกว้างกว่าไหล่เล็กน้อย ลำตัวตั้งแต่หัวถึงเข่าเป็นเส้นตรง','ย่อศอกลงช้าๆ จนอกเกือบแตะพื้น','ดันตัวขึ้นจนแขนเกือบตรง เกร็งหน้าท้องไว้ตลอด'],t:'อย่าให้สะโพกตกหรือโด่ง ถ้าง่ายเกินไปให้เปลี่ยนเป็นวิดพื้นปกติ'},
+{m:'แขนท่อนล่าง (งอข้อมือ)',s:['นั่งวางแขนท่อนล่างบนต้นขา ฝ่ามือหงายขึ้น ปล่อยข้อมือเลยเข่าออกมา','คลายข้อมือลงให้ดัมเบลกลิ้งลงถึงปลายนิ้ว','ม้วนข้อมือขึ้นให้สุด บีบค้างครู่หนึ่งแล้วลดลงช้าๆ'],t:'ใช้น้ำหนักเบามาก ข้อมือบาดเจ็บง่าย เคลื่อนไหวเฉพาะข้อมือ แขนต้องนิ่ง'},
+{m:'แขนท่อนล่าง (หมุนข้อมือ)',s:['นั่งวางแขนบนต้นขาเหมือนท่าก่อน ถือดัมเบลแนวตั้ง','หมุนข้อมือคว่ำลงช้าๆ จนสุดช่วง','หมุนกลับหงายขึ้นจนสุด ทำสลับไปมาอย่างมีจังหวะ'],t:'เป็นท่าเสริมความแข็งแรงข้อมือและป้องกันการบาดเจ็บ ไม่ควรใช้น้ำหนักมาก'},
+{m:'ไหล่ (หัวหน้า + หัวข้าง)',s:['นั่งหลังตรงพิงพนัก ถือดัมเบลระดับหู ฝ่ามือหันไปข้างหน้า ศอกอยู่ใต้ข้อมือ','ดันขึ้นเหนือศีรษะจนแขนเกือบเหยียดสุด','ลดลงช้าๆ กลับมาระดับหู'],t:'อย่าแอ่นหลังตอนดัน เกร็งหน้าท้องไว้ และอย่ากระแทกดัมเบลชนกันด้านบน'},
+{m:'ไหล่หลัง + หลังส่วนบน',s:['ก้มตัวไปข้างหน้าจากสะโพก หลังตรง เข่างอเล็กน้อย ปล่อยแขนห้อยลง','กางแขนออกด้านข้างเป็นรูปตัว T ศอกงอเล็กน้อย','บีบสะบักเข้าหากันด้านบน แล้วลดลงช้าๆ'],t:'ใช้น้ำหนักเบาที่สุดในบรรดาท่าไหล่ ห้ามเหวี่ยง เน้นรู้สึกที่ไหล่ด้านหลังไม่ใช่แขน'},
+{m:'ไหล่หัวข้าง (ทำให้ไหล่กว้าง)',s:['ยืนตรง ถือดัมเบลข้างลำตัว ศอกงอเล็กน้อยประมาณ 10–15 องศา','กางแขนออกข้างจนถึงระดับไหล่ ข้อศอกนำข้อมือเล็กน้อย','ค้างครู่หนึ่งแล้วลดลงช้าๆ ควบคุมตลอดทาง'],t:'อย่ายกเกินระดับไหล่และอย่ายักไหล่ตาม เป็นท่าที่คนใช้น้ำหนักเกินตัวบ่อยที่สุด'},
+{m:'ไหล่หัวหน้า',s:['ยืนตรง ถือดัมเบลไว้หน้าต้นขา ฝ่ามือคว่ำ','ยกแขนขึ้นไปข้างหน้าจนถึงระดับไหล่ แขนเกือบตรง','ลดลงช้าๆ กลับสู่ตำแหน่งเริ่มต้น'],t:'ยกทีละข้างสลับกันก็ได้ อย่าใช้แรงเหวี่ยงจากสะโพก'},
+{m:'หลังส่วนกลาง + ปีก',s:['ก้มตัวจากสะโพก หลังตรง เข่างอเล็กน้อย ลำตัวเอียงประมาณ 45 องศา','ดึงดัมเบลขึ้นมาที่ชายโครง ศอกแนบลำตัว','บีบสะบักค้างครู่หนึ่ง แล้วปล่อยลงช้าๆ จนแขนเหยียด'],t:'ห้ามหลังค่อม มองพื้นห่างจากตัวประมาณหนึ่งเมตรเพื่อให้คออยู่ในแนวเดียวกับหลัง'},
+{m:'หลังส่วนกลาง (แบบนั่ง)',s:['นั่งบนเก้าอี้ ก้มตัวไปข้างหน้าจากสะโพก อกเกือบชิดต้นขา','ปล่อยแขนห้อยลง แล้วดึงดัมเบลขึ้นมาที่ชายโครง','บีบสะบัก ค้างครู่หนึ่ง แล้วลดลงช้าๆ'],t:'เหมาะกับคนที่ปวดหลังล่าง เพราะไม่ต้องใช้หลังพยุงลำตัวเหมือนท่ายืน'},
+{m:'บ่า (ทราพีเซียสส่วนบน)',s:['ยืนตรง ถือดัมเบลข้างลำตัว แขนเหยียดตรงตลอดท่า','ยักไหล่ขึ้นตรงๆ ให้สูงที่สุดเหมือนจะแตะหู','ค้างไว้ 1 วินาที แล้วปล่อยลงช้าๆ จนสุด'],t:'อย่าหมุนไหล่เป็นวงกลม ขึ้น-ลงตรงๆ เท่านั้น และอย่าใช้แขนงอช่วยดึง'},
+{m:'ก้น + หลังต้นขา',s:['นอนหงาย ชันเข่า เท้าวางราบห่างจากก้นประมาณหนึ่งฝ่ามือ','ถ้าใช้ดัมเบลให้วางบนสะโพกและจับไว้ให้มั่น','เกร็งก้นดันสะโพกขึ้นจนลำตัวถึงเข่าเป็นเส้นตรง ค้าง 2 วินาที แล้วลดลงเกือบแตะพื้น'],t:'ดันด้วยส้นเท้าและบีบก้น อย่าแอ่นหลังล่างขึ้นแทนการใช้ก้น'},
+{m:'หลังต้นขา + ก้น + หลังล่าง',s:['ยืนตรง ถือดัมเบลหน้าต้นขา เข่างอเล็กน้อยและคงไว้ตลอด','ดันสะโพกไปข้างหลัง ก้มตัวลงโดยหลังตรงตึง ให้ดัมเบลเลื่อนชิดขาลงไป','ลงจนรู้สึกตึงหลังต้นขา แล้วบีบก้นดันสะโพกกลับขึ้นมายืนตรง'],t:'นี่คือการพับสะโพก ไม่ใช่การย่อเข่า และห้ามหลังโค้งเด็ดขาด เริ่มด้วยน้ำหนักเบาก่อน'},
+{m:'ต้นขาหน้า + ก้น',s:['ยืนหันหลังให้เก้าอี้ เท้ากว้างเท่าไหล่ ถือดัมเบลแนบอกหรือข้างลำตัว','ดันสะโพกไปข้างหลัง ย่อลงช้าๆ จนก้นแตะเก้าอี้เบาๆ','ดันส้นเท้าลุกขึ้นยืนพร้อมบีบก้น'],t:'เข่าต้องไม่บิดเข้าด้านใน อย่าทิ้งน้ำหนักลงนั่งเต็มแรง ให้แตะเบาๆ แล้วลุก'},
+{m:'น่อง',s:['ยืนตรง ถือดัมเบลข้างลำตัว ปลายเท้าวางบนพื้นราบหรือขอบขั้นบันได','เขย่งส้นขึ้นให้สูงที่สุด บีบน่องค้าง 1–2 วินาที','ลดส้นลงช้าๆ จนต่ำกว่าระดับปลายเท้าเล็กน้อยเพื่อยืดน่อง'],t:'จับผนังไว้ถ้าทรงตัวไม่ดี ท่านี้ต้องทำช้าและจำนวนครั้งเยอะจึงจะได้ผล'},
+{m:'หน้าท้องส่วนลึก (แกนกลาง)',s:['นอนหงาย ยกแขนขึ้นตรงเหนืออก ยกขาขึ้นงอเข่า 90 องศา','กดหลังล่างให้แนบพื้นตลอดเวลา','ยืดแขนขวาไปด้านหลังพร้อมเหยียดขาซ้ายออกช้าๆ แล้วกลับ สลับอีกข้าง'],t:'ถ้าหลังล่างลอยจากพื้นแปลว่ายืดขาไกลเกินไป ให้ลดระยะลงและหายใจออกตอนยืด'},
+{m:'แกนกลาง + หลัง + ก้น',s:['คุกเข่าสี่ขา มือใต้ไหล่ เข่าใต้สะโพก หลังตรงเป็นแนวราบ','ยืดแขนขวาไปข้างหน้าพร้อมเหยียดขาซ้ายไปข้างหลังจนขนานพื้น','ค้าง 2–3 วินาที กลับสู่ท่าเริ่ม แล้วสลับข้าง'],t:'สะโพกต้องไม่บิด ให้นึกว่ามีแก้วน้ำวางบนหลังแล้วห้ามหก'},
+{m:'หน้าท้องด้านข้าง + แกนกลาง',s:['นอนตะแคง ศอกอยู่ใต้ไหล่พอดี ขาซ้อนกันหรือเหลื่อมกันเล็กน้อย','ยกสะโพกขึ้นจนหัว ลำตัว และขาเป็นเส้นตรงเดียวกัน','เกร็งค้างไว้ตามเวลาที่ตั้ง หายใจปกติ แล้วสลับข้าง'],t:'อย่าให้สะโพกตกลงหรือตัวบิดไปข้างหน้า ถ้ายากให้วางเข่าลงแทนปลายเท้า'},
+{m:'คาร์ดิโอ · หัวใจและปอด',s:['ตั้งความเร็วเฉลี่ยที่ตั้งใจจะเดินให้ตรงกับของจริง แล้วรักษาจังหวะให้สม่ำเสมอ','ยืดตัวตรง มองไปข้างหน้า ไหล่ผ่อนคลาย แกว่งแขนตามธรรมชาติ','ลงส้นเท้าก่อนแล้วถ่ายน้ำหนักไปปลายเท้า หายใจสม่ำเสมอ'],t:'ประเมินความเร็วจากการพูด — 4 กม./ชม. คุยได้สบาย · 5–6 กม./ชม. พูดได้เป็นประโยคสั้น · เกิน 6.5 พูดไม่ค่อยไหว'},
+{m:'ทั้งตัว · แกนกลาง บ่า แขน',s:['ถือดัมเบลข้างลำตัวข้างละหนึ่งลูก ยืนตัวตรง สะบักดึงลงและไปข้างหลัง','เดินก้าวสั้นๆ มั่นคง เกร็งหน้าท้องไว้ตลอด ห้ามเอียงตัวไปข้างใดข้างหนึ่ง','หายใจปกติ อย่ากลั้นหายใจ วางลงทันทีเมื่อเริ่มเสียฟอร์ม'],t:'ถือน้ำหนักทำให้เดินช้าลง ให้ตั้งความเร็วต่ำกว่าการเดินเปล่าประมาณ 1 กม./ชม.'},
+{m:'ขา ก้น และหัวใจ',s:['หาขั้นบันไดหรือกล่องแข็งแรงสูงประมาณ 20–30 ซม.','ก้าวเท้าขวาขึ้นเต็มฝ่าเท้า ดันตัวขึ้นยืนบนสเต็ป แล้วก้าวลงด้วยเท้าเดิม','สลับข้างนำทุกรอบหรือทุกครึ่งของเวลาที่ตั้งไว้'],t:'วางเท้าให้เต็มแผ่นทุกครั้ง อย่าใช้แรงกระโดดและอย่าให้เข่าบิดเข้าด้านใน'},
+{m:'ทั้งตัว · แรงกระแทกต่ำ',s:['ยืนเท้าชิด แขนแนบลำตัว','ก้าวเท้าขวาออกด้านข้างพร้อมกางแขนขึ้นเหนือศีรษะ (ไม่ต้องกระโดด)','ดึงเท้ากลับชิดพร้อมลดแขนลง แล้วสลับก้าวเท้าซ้าย'],t:'เป็นเวอร์ชันไม่กระโดดของ Jumping Jack เหมาะกับคนที่เข่าหรือหลังรับแรงกระแทกไม่ไหว'},
+{m:'ขา ก้น แกนกลาง · คาร์ดิโอ',s:['ก้าวเท้าขวาออกด้านข้างกว้างๆ ถ่ายน้ำหนักลงขาขวา แขนยกการ์ดระดับใบหน้า','ดึงเข่าซ้ายขึ้นกระแทกไปข้างหน้าพร้อมดึงศอกลงมารับ','วางเท้ากลับแล้วก้าวไปอีกฝั่ง ทำสลับซ้ายขวาต่อเนื่อง'],t:'เกร็งหน้าท้องตอนยกเข่าและอย่าแอ่นหลัง ยกเข่าให้สูงเท่าที่ยังทรงตัวได้'},
+{m:'ทั้งตัว · แรงกระแทกต่ำ',s:['ก้าวเท้าขวาออกข้าง แล้วลากเท้าซ้ายมาชิด','พร้อมกับก้าวให้ชกหมัดตรงไปข้างหน้าสลับซ้ายขวา','เก็บการ์ดอีกข้างไว้ที่คาง ลำตัวตั้งตรง หมุนสะโพกตามหมัดเล็กน้อย'],t:'อย่าเหยียดศอกจนสุดแรงเพราะข้อศอกจะกระแทก ปล่อยหมัดแล้วดึงกลับทันที'},
+{m:'แกนกลาง ต้นขา ก้น',s:['ยืนแยกเท้ากว้างเท่าไหล่ ยกการ์ดสองมือระดับใบหน้า','ยกเข่าขวาขึ้นกระแทกไปข้างหน้าให้สูงระดับเอวหรือมากกว่า พร้อมดึงมือทั้งสองลงมาหาเข่า','วางเท้าลงแล้วสลับข้าง ทำต่อเนื่องเป็นจังหวะ'],t:'ให้แรงมาจากการเกร็งหน้าท้องดึงเข่าขึ้น ไม่ใช่การเหวี่ยงขา'},
+{m:'หลังต้นขา ก้น · คาร์ดิโอ',s:['ก้าวเท้าขวาออกด้านข้าง ถ่ายน้ำหนักลงขาขวา','งอเข่าซ้ายเตะส้นเท้าขึ้นไปด้านหลังให้แตะก้น','วางเท้าลงแล้วสลับไปอีกฝั่ง ทำต่อเนื่อง'],t:'ลำตัวตั้งตรง อย่าโน้มไปข้างหน้าและอย่าแอ่นหลังตอนเตะส้น'},
+{m:'หน้าท้องด้านข้าง',s:['ยืนแยกเท้ากว้างเท่าไหล่ ยกมือขวาแตะข้างศีรษะ ศอกกางออก','ยกเข่าขวาขึ้นด้านข้างพร้อมงอลำตัวลงข้างขวาให้ศอกกับเข่าเข้าหากัน','กลับสู่ท่ายืนตรง ทำครบจำนวนแล้วสลับข้าง'],t:'บีบหน้าท้องด้านข้างเป็นตัวดึง ไม่ใช่ก้มคอหรือดึงศีรษะลง'},
+{m:'ต้นขา ก้น · แรงกระแทกต่ำ',s:['ยืนเท้าชิด มือประสานหน้าอกหรือยกการ์ด','ก้าวเท้าขวาออกด้านข้างพร้อมย่อลงครึ่งทาง (สะโพกไปหลัง เข่าไม่เลยปลายเท้า)','ดันตัวขึ้นดึงเท้ากลับชิด แล้วสลับไปอีกข้าง'],t:'ย่อแค่ครึ่งเดียวพอ เน้นจังหวะต่อเนื่องเพื่อให้หัวใจเต้นเร็ว ไม่ใช่ย่อลึกแบบสควอท'},
+{m:'ต้นขา สะโพก แกนกลาง',s:['ยืนแยกเท้าเล็กน้อย ยกการ์ดสองมือ','ยกเข่าขวาขึ้นก่อน แล้วดีดปลายเท้าเตะตรงไปข้างหน้าระดับเอว','เก็บขากลับมางอเข่าแล้วค่อยวางลง สลับข้าง'],t:'ห้ามเหยียดเข่าจนล็อกสุด และต้องเก็บขากลับทางเดิมทุกครั้ง ไม่ใช่ทิ้งเท้าลงพื้นเลย'}
+];
+
+/* ================= state ================= */
+let cfg  = { brk:15, ready:5, kg:70, cm:170, age:30, sex:'m', sound:true, voice:true,
+             warm:180, cool:120, goal:3,      // วอร์มอัพ/คูลดาวน์ (0 = ปิด), เป้าหมายครั้ง/สัปดาห์
+             secW:true, secP:false };        // สถานะย่อ-ขยายของกล่องตั้งค่า
+const NEWB = {ex:0, n:3, sec:30, dw:5, reps:12, side:0, kmh:5.0};
+let plan = [ {...NEWB}, {...NEWB, ex:9, dw:3} ];
+let presets = [], history = [];
+const openInfo = new Set();   // การ์ดที่กางวิธีเล่นอยู่
+
+const RULES = {
+  brk:{min:5,max:600,step:5}, ready:{min:3,max:30,step:1},
+  kg:{min:30,max:200,step:0.5}, cm:{min:120,max:220,step:0.5}, age:{min:10,max:99,step:1},
+  warm:{min:0,max:900,step:30}, cool:{min:0,max:900,step:30}, goal:{min:0,max:14,step:1}
+};
+const FLD = { n:{min:1,max:30,step:1}, sec:{min:5,max:3600,step:30},
+              dw:{min:0,max:50,step:0.5}, reps:{min:1,max:100,step:1},
+              kmh:{min:0.5,max:12,step:0.1} };
+const THEME = {
+  warm:{bg:'#DCE8F5', acc:'#3B77C4', en:'Warm-up',  th:'วอร์มอัพ'},
+  cool:{bg:'#DFE9E2', acc:'#3F8A6E', en:'Cool-down', th:'คูลดาวน์'},
+  ready:{bg:'#F7E7C0', acc:'#E08A15', en:'Get Ready', th:'เตรียมตัว'},
+  active:{bg:'#FAD9CB', acc:'#E4542B', en:'Active',   th:'ออกกำลังกาย'},
+  brk:  {bg:'#CFEBD6', acc:'#159B5E', en:'Break',     th:'พัก'},
+  done: {bg:'#DDD9F7', acc:'#6C4CE0', en:'Finished',  th:'ครบทุกรอบแล้ว'}
+};
+
+const $ = id => document.getElementById(id);
+const clamp = (v,r) => Math.round(Math.min(r.max, Math.max(r.min, v))*10)/10;
+// รับได้ทั้ง "90", "1:30", "1.5" (นาที)
+function parseTime(txt){
+  txt = String(txt).trim().replace(/[^\d:.]/g,'');
+  if(!txt) return NaN;
+  if(txt.includes(':')){
+    const [m,sec] = txt.split(':');
+    return (parseInt(m||0,10)*60) + parseInt(sec||0,10);
+  }
+  const v = parseFloat(txt);
+  return txt.includes('.') ? Math.round(v*60) : Math.round(v);   // มีจุด = นาที
+}
+const fmtKm = k => k >= 1 ? k.toFixed(2)+' กม.' : Math.round(k*1000)+' ม.';
+const fmt = s => { s = Math.max(0, Math.round(s));
+  return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); };
+const fmtLong = s => { s=Math.max(0,Math.round(s)); const h=Math.floor(s/3600);
+  return (h ? h+':'+String(Math.floor(s%3600/60)).padStart(2,'0') : String(Math.floor(s/60)))
+       + ':' + String(s%60).padStart(2,'0'); };
+
+// น้ำหนักที่แบกจริงในหนึ่งครั้ง — ท่าข้างเดียวถือดัมเบลข้างเดียว
+const safeEx = b => { const i = Math.max(0, Math.min(LIB.length-1, b.ex|0));
+  if(b.ex !== i) b.ex = i; return i; };                     // ดึง index ให้อยู่ในช่วงเสมอ
+const loadOf = b => { const e = LIB[safeEx(b)];
+  return b.side ? b.dw * Math.min(1, e[3]) : e[3] * b.dw; };
+// MET ของการเดินอิงความเร็ว (ปรับจาก Compendium of Physical Activities)
+const walkMET = kmh => Math.max(2, 0.68 * kmh + 0.6);
+// เพดาน MET ตามความเป็นจริง: เวทหนักสุด ~8 (circuit training), คาร์ดิโอ ~10
+const MET_MAX = 8, MET_MAX_CARDIO = 10;
+const metOf = b => {
+  safeEx(b);
+  const raw = b.ex === WALK  ? walkMET(b.kmh)
+            : b.ex === FWALK ? walkMET(b.kmh) * (1 + LOAD_K * loadOf(b) / cfg.kg)
+            : LIB[b.ex][2] * (1 + LOAD_K * loadOf(b) / (cfg.kg || 70));
+  return Math.min(b.ex >= CARDIO ? MET_MAX_CARDIO : MET_MAX, raw);
+};
+const isWalk = b => b.ex === WALK || b.ex === FWALK;
+const distOf = b => b.kmh * workOf(b) / 3600;      // ระยะทางโดยประมาณ (กม.)
+const sides  = b => b.side ? 2 : 1;                 // ทำกี่ข้างต่อรอบ
+const workOf = b => b.sec * b.n * sides(b);         // เวลาออกแรงรวมของท่านี้
+const kcalPerSec = met => met * 3.5 * (cfg.kg || 70) / 200 / 60;
+const bmr = () => 10*cfg.kg + 6.25*cfg.cm - 5*cfg.age + (cfg.sex === 'm' ? 5 : -161);
+const restKcalPerSec = () => bmr() / 86400;
+const tonOf = b => (b.ex >= CARDIO ? 0 : loadOf(b) * b.reps * b.n * sides(b));  // ปริมาตรการฝึก (กก.)
+const totalTon = () => plan.reduce((a,b) => a + tonOf(b), 0);
+
+/* ================= โปรแกรมสำเร็จรูป ================= */
+const B = (ex,n,sec,dw,reps,extra) => Object.assign({...NEWB}, {ex,n,sec,dw,reps}, extra||{});
+const TEMPLATES = [
+  {name:'แขน + ไหล่ · 17 นาที', brk:20, ready:5, plan:[
+    B(0,3,40,5,12), B(1,3,40,5,12), B(9,3,40,3,12), B(10,3,40,3,12), B(13,3,40,6,15)]},
+  {name:'อก + หลัง · 18 นาที', brk:25, ready:5, plan:[
+    B(3,3,40,6,10), B(2,3,40,4,12), B(11,3,40,6,12), B(8,3,40,3,12), B(4,3,40,0,10)]},
+  {name:'ขา + ก้น · 16 นาที', brk:25, ready:5, plan:[
+    B(16,3,45,5,12), B(15,3,45,6,10), B(14,3,45,5,15), B(17,3,45,5,20)]},
+  {name:'คาร์ดิโอในบ้าน · 18 นาที', brk:20, ready:5, plan:[
+    B(24,3,45,0,20), B(26,3,45,0,20), B(25,3,45,0,16), B(31,3,45,0,16), B(30,3,45,0,16)]},
+  {name:'ทั้งตัว · 27 นาที', brk:25, ready:5, plan:[
+    B(21,1,300,0,1,{kmh:5.5}), B(0,3,40,5,12), B(7,3,40,4,10), B(11,3,40,6,12),
+    B(16,3,45,5,12), B(19,2,30,0,10,{side:1}), B(20,2,30,0,1,{side:1})]},
+  {name:'วันเบา · ฟื้นตัว 16 นาที', brk:20, ready:5, plan:[
+    B(21,1,480,0,1,{kmh:4.5}), B(14,2,40,0,15), B(18,2,40,0,10), B(19,2,30,0,10,{side:1})]}
+];
+
+/* ================= persistence ================= */
+const store = {
+  async get(){
+    try{ if(window.storage){ const r = await window.storage.get(KEY); if(r) return JSON.parse(r.value); } }catch(e){}
+    try{ const v = localStorage.getItem(KEY); if(v) return JSON.parse(v); }catch(e){}
+    return null;
+  },
+  async set(o){
+    const s = JSON.stringify(o);
+    try{ if(window.storage){ await window.storage.set(KEY, s); return; } }catch(e){}
+    try{ localStorage.setItem(KEY, s); }catch(e){}
+  }
+};
+let saveTimer = null, dirty = false;
+function save(){
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(flush, 350);
+}
+async function flush(){
+  if(!dirty) return;
+  dirty = false;
+  await store.set({cfg, plan, presets, history});
+  $('saveState').textContent = 'บันทึกแล้ว ' + new Date().toLocaleTimeString('th-TH',{timeStyle:'short'});
+}
+// กันข้อมูลหายถ้าปิดแท็บก่อนถึงเวลาบันทึก
+addEventListener('pagehide', () => { clearTimeout(saveTimer); flush(); });
+addEventListener('visibilitychange', () => { if(document.hidden){ clearTimeout(saveTimer); flush(); } });
+
+/* ================= audio (pre-scheduled, ทำงานต่อแม้สลับแท็บ) ================= */
+let ac = null, nodes = [];
+function unlock(){
+  if(!ac) ac = new (window.AudioContext||window.webkitAudioContext)();
+  if(ac.state === 'suspended') ac.resume();
+  wakeVoice();
+}
+function beepAt(t, freq, dur, vol, type='square'){
+  if(!cfg.sound || !ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination);
+  o.start(t); o.stop(t + dur + 0.05);
+  nodes.push(o);
+}
+const beep = (f,d,v,t='square') => { unlock(); beepAt(ac.currentTime + 0.01, f,d,v,t); };
+function clearAudio(){ nodes.forEach(n => { try{ n.stop(0); }catch(e){} }); nodes = []; }
+// จองเสียงล่วงหน้าทั้งเฟส: ติ๊ดทุกวินาที + เสียงเตือนตอนหมดเวลา
+function scheduleAudio(remain){
+  clearAudio();
+  if(!ac || !cfg.sound) return;
+  const t0 = ac.currentTime;
+  for(let k = Math.floor(remain - 0.001); k >= 1; k--){
+    const off = remain - k;
+    if(off < 0) continue;
+    k <= 3 ? beepAt(t0+off, 1500, 0.10, 0.30) : beepAt(t0+off, 1000, 0.06, 0.13);
+  }
+  const e = t0 + remain;                       // เสียงดังเตือนหมดเวลา
+  [0,0.22,0.44].forEach(d => beepAt(e+d, 1760, 0.16, 0.55));
+  beepAt(e+0.66, 880, 0.70, 0.55, 'sawtooth');
+}
+function fanfare(){
+  if(!ac) return;
+  const t = ac.currentTime + 0.05;
+  [[660,0],[880,0.16],[1100,0.32]].forEach(([f,d]) => beepAt(t+d, f, 0.3, 0.5, 'triangle'));
+  beepAt(t+0.5, 1320, 1.0, 0.5, 'triangle');
+}
+function mkUtter(text){
+  const u = new SpeechSynthesisUtterance(text);
+  const th = (speechSynthesis.getVoices() || []).find(v => /^th/i.test(v.lang));
+  if(th) u.voice = th;                       // ล็อกเสียงไทยถ้ามีในเครื่อง
+  u.lang = 'th-TH'; u.rate = 1.05; u.pitch = 1; u.volume = 1;
+  return u;
+}
+function say(text){
+  if(!cfg.voice || !('speechSynthesis' in window)) return;
+  try{
+    const ss = speechSynthesis;
+    if(ss.speaking || ss.pending) ss.cancel();
+    ss.resume();                             // แก้อาการ Chrome ค้างสถานะ paused แล้วเงียบถาวร
+    ss.speak(mkUtter(text));
+    // บางครั้ง Chrome รับคำสั่งแต่ไม่เล่น — ตรวจแล้วสั่งซ้ำหนึ่งครั้ง
+    setTimeout(() => {
+      try{ if(cfg.voice && !ss.speaking && !ss.pending){ ss.resume(); ss.speak(mkUtter(text)); } }catch(e){}
+    }, 280);
+  }catch(e){}
+}
+// ปลุกระบบเสียงพูดตอนผู้ใช้แตะครั้งแรก (บางเบราว์เซอร์ต้องมี user gesture ก่อน)
+let voiceReady = false;
+function wakeVoice(){
+  if(voiceReady || !('speechSynthesis' in window)) return;
+  voiceReady = true;
+  try{
+    speechSynthesis.getVoices();
+    const u = new SpeechSynthesisUtterance(' ');
+    u.volume = 0; speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+/* ---- ปุ่มเริ่ม/หยุด: สลับไอคอนกับข้อความ ---- */
+const SVG = {
+  play : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12 7.5-12 7.5z"/></svg>',
+  pause: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4.5h3.2v15H8.5zM12.3 4.5h3.2v15h-3.2z"/></svg>'
+};
+function setStart(mode){
+  const t = mode==='pause' ? 'หยุด' : mode==='resume' ? 'เล่นต่อ' : 'เริ่ม';
+  $('startBtn').innerHTML = (mode==='pause' ? SVG.pause : SVG.play) + '<span>'+t+'</span>';
+}
+
+/* ================= sequence ================= */
+let seq=[], idx=0, endAt=0, left=0, running=false, lastShown=-1, wake=null, burned=0, tPrev=0;
+
+const totalRounds = () => plan.reduce((a,b)=>a+b.n,0);
+function roundList(){ const o=[]; plan.forEach(b=>{ for(let i=0;i<b.n;i++) o.push(b); }); return o; }
+function build(){
+  plan.forEach(safeEx);
+  const rl = roundList(), R = rl.length;
+  seq = [];
+  if(cfg.warm > 0) seq.push({type:'warm', dur:cfg.warm, round:1, met:3.5});
+  for(let r=0;r<R;r++){
+    const b = rl[r], m = metOf(b);
+    if(b.side){
+      seq.push({type:'ready', dur:cfg.ready, round:r+1, b:b, met:MET_REST, side:'L'});
+      seq.push({type:'active',dur:b.sec,     round:r+1, b:b, met:m, side:'L'});
+      seq.push({type:'ready', dur:cfg.ready, round:r+1, b:b, met:MET_REST, side:'R', swap:true});
+      seq.push({type:'active',dur:b.sec,     round:r+1, b:b, met:m, side:'R'});
+    }else{
+      seq.push({type:'ready', dur:cfg.ready, round:r+1, b:b, met:MET_REST});
+      seq.push({type:'active',dur:b.sec,     round:r+1, b:b, met:m});
+    }
+    if(r < R-1){
+      const nb = rl[r+1];
+      seq.push({type:'ready',dur:cfg.ready, round:r+1, b:nb, met:MET_REST, toBreak:true});
+      // (พักคั่นระหว่างรอบ)
+      seq.push({type:'brk',  dur:cfg.brk,   round:r+1, b:nb, met:MET_REST});
+    }
+  }
+  if(cfg.cool > 0) seq.push({type:'cool', dur:cfg.cool, round:R||1, met:2.3});
+  idx=0; left = seq.length ? seq[0].dur : 0; lastShown=-1; burned=0;
+}
+const totalTime = () => seq.reduce((a,s)=>a+s.dur,0);
+const totalKcal = () => seq.reduce((a,s)=>a+s.dur*kcalPerSec(s.met),0);
+function remainTime(){ let t=Math.max(0,left); for(let i=idx+1;i<seq.length;i++) t+=seq[i].dur; return t; }
+
+/* ================= render ================= */
+function paint(done){
+  if(!seq.length) build();
+  const cur = seq[idx] || {};
+  const th = THEME[done ? 'done' : cur.type];
+  const R = document.documentElement.style;
+  R.setProperty('--bg', th.bg);
+  R.setProperty('--acc', th.acc);
+  let big = th.en, small = th.th;
+  if(!done && (cur.type === 'warm' || cur.type === 'cool')){
+    small = cur.type === 'warm' ? 'เดินอยู่กับที่ · หมุนไหล่ · หมุนสะโพก · แกว่งแขน'
+                                : 'ยืดกล้ามเนื้อค้างท่าละ 20–30 วินาที · หายใจลึกและช้า';
+  }
+  if(!done && cur.b){
+    const e = LIB[cur.b.ex];
+    const w = e[3] ? ' · ' + cur.b.dw + ' kg' + (cur.b.side ? '' : '/ข้าง') : ' · บอดี้เวท';
+    const sd = cur.side ? (cur.side === 'L' ? ' · ข้างซ้าย' : ' · ข้างขวา') : '';
+    if(cur.type === 'active'){ big = e[0] + (cur.side ? (cur.side==='L'?' — ซ้าย':' — ขวา') : ''); small = 'ออกกำลังกาย' + w; }
+    else if(cur.type === 'ready'){
+      big = cur.swap ? 'Switch Side' : 'Get Ready';
+      small = cur.toBreak ? 'ต่อไป: พัก' : 'ต่อไป: ' + e[1] + w + sd;
+    }
+    else { big = 'Break'; small = 'พัก · ต่อไป: ' + e[1] + w + sd; }
+  }
+  $('cue').textContent = (!done && cur.type === 'warm')
+    ? 'เพิ่มอุณหภูมิกล้ามเนื้อและการไหลเวียนเลือดก่อนยกน้ำหนัก ช่วยลดโอกาสบาดเจ็บ'
+    : (!done && cur.type === 'cool')
+    ? 'ลดชีพจรลงช้าๆ และยืดกล้ามเนื้อที่เพิ่งใช้ไป ช่วยให้ฟื้นตัวเร็วขึ้น'
+    : (!done && cur.b && cur.type !== 'brk')
+    ? HOW[cur.b.ex].m + ' · ' + (cur.type === 'ready' ? HOW[cur.b.ex].s[0] : HOW[cur.b.ex].t) : '';
+  $('bigfig').innerHTML = (!done && cur.type === 'warm') ? figSVG(21,'big')
+    : (!done && cur.b && cur.type !== 'brk') ? figSVG(cur.b.ex,'big') : '';
+  $('phase').textContent = big;
+  $('phase').classList.toggle('long', big.length > 16);
+  $('thai').textContent = small;
+  $('clock').textContent = fmt(Math.max(0,Math.ceil(left)));
+  $('round').textContent = done ? 'Complete · ' + totalRounds() + ' Rounds'
+                                : 'Round ' + (cur.round||1) + '/' + totalRounds()
+                                  + (cur.side ? ' · ' + (cur.side==='L'?'ซ้าย':'ขวา') : '');
+  $('bar').style.width = (done ? 100 : (cur.dur ? (1-left/cur.dur)*100 : 0)) + '%';
+  stats(done);
+}
+function stats(done){
+  $('c-total').innerHTML = 'Total <b>'+fmtLong(totalTime())+'</b>';
+  $('c-left').innerHTML  = 'Left <b>'+fmtLong(done?0:remainTime())+'</b>';
+  $('c-kcal').innerHTML  = 'kcal <b>'+burned.toFixed(1)+'</b> / '+Math.round(totalKcal());
+  $('c-ton').innerHTML   = 'Volume <b>'+Math.round(totalTon()).toLocaleString()+'</b> kg';
+}
+// ทำท่าเดิม น้ำหนักเดิม ครบตามเป้าติดกันกี่ครั้ง
+function streakDone(b){
+  let n = 0;
+  for(const h of history){
+    if(!h) continue;
+    const it = (h.items || []).find(x => x && x.ex === b.ex);
+    if(!it) continue;
+    if(it.dw === b.dw && it.reps >= b.reps) n++; else break;
+    if(n >= 3) break;
+  }
+  return n;
+}
+function drawPlan(){
+  let r0 = 0;
+  $('list').innerHTML = plan.map((b,i)=>{
+    const from=r0+1, to=r0+b.n; r0+=b.n;
+    const e = LIB[safeEx(b)], hasDb = e[3] > 0;
+    const kc = workOf(b) * kcalPerSec(metOf(b));
+    const st = (lab,f,txt) => '<div class="m"><i>'+lab+'</i><span class="cnt">'
+        + '<button data-i="'+i+'" data-f="'+f+'" data-d="-1">−</button>'
+        + '<span class="c"><input class="ed" data-i="'+i+'" data-f="'+f+'" '
+        + 'inputmode="decimal" spellcheck="false" value="'+txt+'"></span>'
+        + '<button data-i="'+i+'" data-f="'+f+'" data-d="1">+</button></span></div>';
+    return '<div class="ex"><div class="top">'
+      + '<span class="thumb">'+figSVG(b.ex)+'</span>'
+      + '<span class="n">รอบ '+(b.n>1?from+'-'+to:from)+'</span>'
+      + '<button class="pick" data-pick="'+i+'"><span>'+e[0]+' · '+e[1]+'</span>'
+      + '<svg class="ic cv" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button>'
+      + '<button class="side'+(b.side?' on':'')+'" data-side="'+i+'" '
+      + 'title="ท่าข้างเดียว — ทำซ้ายแล้วขวาในหนึ่งรอบ">L/R</button>'
+      + '<button class="info'+(openInfo.has(i)?' on':'')+'" data-info="'+i+'" aria-label="วิธีเล่น">'
+      + '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/>'
+      + '<path d="M12 11v6"/><path d="M12 7.6v.2"/></svg></button>'
+      + '<button class="del" data-del="'+i+'" aria-label="ลบท่า">'
+      + '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/>'
+      + '<path d="M9.5 7V4.8h5V7"/><path d="M6.4 7l.9 12.2h9.4L17.6 7"/></svg></button></div>'
+      + '<div class="mini">'
+      + st('รอบ','n', b.n)
+      + st('เวลา','sec', fmt(b.sec))
+      + (hasDb ? st('ดัมเบล'+(b.side?'':'/ข้าง'),'dw', b.dw.toFixed(1)+' kg')
+               : '<div class="m"><i>ดัมเบล</i><span class="cnt"><span class="c">บอดี้เวท</span></span></div>')
+      + (isWalk(b)
+          ? '<div class="m"><i>ความเร็วเฉลี่ย</i><span class="cnt">'
+            + '<button data-i="'+i+'" data-f="kmh" data-d="-1">−</button>'
+            + '<span class="spd"><input class="kmh" type="number" inputmode="decimal" step="0.1" '
+            + 'min="0.5" max="12" value="'+b.kmh.toFixed(1)+'" data-i="'+i+'"><em>กม./ชม.</em></span>'
+            + '<button data-i="'+i+'" data-f="kmh" data-d="1">+</button></span></div>'
+          : b.ex >= CARDIO
+            ? '<div class="m"><i>ความหนัก</i><span class="cnt"><span class="c">MET '+e[2].toFixed(1)+'</span></span></div>'
+            : st(b.side?'ครั้ง/ข้าง':'ครั้ง/รอบ','reps', b.reps))
+      + '</div>'
+      + (openInfo.has(i) ? '<div class="how"><b>'+HOW[b.ex].m+'</b><ol>'
+          + HOW[b.ex].s.map(x=>'<li>'+x+'</li>').join('')
+          + '</ol><p>⚠︎ '+HOW[b.ex].t+'</p></div>' : '')
+      + (hasDb && !isWalk(b) && streakDone(b) >= 2
+          ? '<div class="lvlup">ทำครบ '+b.reps+' ครั้งที่ '+b.dw.toFixed(1)+' kg มาแล้ว '
+            + streakDone(b)+' ครั้งติด → พร้อมขึ้นเป็น '+(b.dw+0.5).toFixed(1)+' kg</div>' : '')
+      + '<div class="exkcal">'+(b.side?'ซ้าย+ขวา · ':'')+'รวม '+fmtLong(workOf(b))+' · ~'+kc.toFixed(1)+' kcal'
+      + (isWalk(b) ? ' · ระยะ ~'+fmtKm(distOf(b))+' · MET '+metOf(b).toFixed(1) : '')
+      + (hasDb && b.dw>0 && !isWalk(b) ? ' · Volume '+Math.round(tonOf(b)).toLocaleString()+' kg' : '')
+      + '</div></div>';
+  }).join('');
+
+  $('list').querySelectorAll('.pick').forEach(btn=>{
+    btn.onclick = () => openPicker(+btn.dataset.pick, btn);
+  });
+  $('list').querySelectorAll('.cnt button').forEach(btn=>{
+    btn.onclick = () => {
+      const i=+btn.dataset.i, f=btn.dataset.f;
+      const st = (f==='sec' && plan[i].ex < CARDIO) ? 5 : FLD[f].step;
+      plan[i][f] = clamp(plan[i][f] + (+btn.dataset.d)*st, FLD[f]);
+      beep(760,0.05,0.12,'sine'); reset(); drawPlan(); save();
+    };
+  });
+  $('list').querySelectorAll('.side').forEach(btn=>{
+    btn.onclick = () => {
+      const b = plan[+btn.dataset.side];
+      b.side = b.side ? 0 : 1;
+      beep(b.side?1050:700, 0.06, 0.15, 'sine'); reset(); drawPlan(); save();
+    };
+  });
+  $('list').querySelectorAll('input.ed').forEach(inp=>{
+    const apply = () => {
+      const i = +inp.dataset.i, f = inp.dataset.f;
+      let v = f === 'sec' ? parseTime(inp.value) : parseFloat(String(inp.value).replace(/[^\d.]/g,''));
+      if(!isNaN(v)) plan[i][f] = clamp(f==='n'||f==='reps' ? Math.round(v) : v, FLD[f]);
+      reset(); drawPlan(); save();
+    };
+    inp.onchange = apply;
+    inp.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } };
+    inp.onfocus = () => inp.select();
+  });
+  $('list').querySelectorAll('input.kmh').forEach(inp=>{
+    const apply = () => {
+      const i = +inp.dataset.i;
+      const v = parseFloat(inp.value);
+      plan[i].kmh = isNaN(v) ? plan[i].kmh : clamp(v, FLD.kmh);
+      reset(); drawPlan(); save();
+    };
+    inp.onchange = apply;
+    inp.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); } };
+    inp.onfocus = () => inp.select();
+  });
+  $('list').querySelectorAll('.info').forEach(btn=>{
+    btn.onclick = () => {
+      const i = +btn.dataset.info;
+      openInfo.has(i) ? openInfo.delete(i) : openInfo.add(i);
+      beep(880,0.05,0.12,'sine'); drawPlan();
+    };
+  });
+  $('list').querySelectorAll('.del').forEach(btn=>{
+    btn.onclick = () => {
+      if(plan.length === 1) return;
+      const d = +btn.dataset.del;
+      plan.splice(d,1);
+      const keep = [...openInfo].filter(x => x !== d).map(x => x > d ? x-1 : x);
+      openInfo.clear(); keep.forEach(x => openInfo.add(x));
+      beep(500,0.06,0.12,'sine'); reset(); drawPlan(); save();
+    };
+  });
+  $('roundSum').textContent = 'รวม ' + totalRounds() + ' รอบ';
+  refade();
+}
+function showVals(){
+  const set = (id,v) => { const el = $(id); if(el && document.activeElement !== el) el.value = v; };
+  set('v-brk',   fmt(cfg.brk));
+  set('v-ready', fmt(cfg.ready));
+  set('v-kg',    cfg.kg.toFixed(1) + ' kg');
+  set('v-cm',    cfg.cm.toFixed(1) + ' cm');
+  set('v-age',   cfg.age + ' ปี');
+  set('v-warm',  cfg.warm ? fmt(cfg.warm) : 'ปิด');
+  set('v-cool',  cfg.cool ? fmt(cfg.cool) : 'ปิด');
+  set('v-goal',  cfg.goal ? cfg.goal + ' ครั้ง/สัปดาห์' : 'ไม่ตั้งเป้า');
+  $('v-bmr').textContent   = 'BMR ≈ ' + Math.round(bmr()).toLocaleString()
+                           + ' kcal/วัน · ขณะพัก ' + (bmr()/1440).toFixed(2) + ' kcal/นาที';
+  $('sex-m').classList.toggle('on', cfg.sex === 'm');
+  $('sex-f').classList.toggle('on', cfg.sex === 'f');
+  $('sound').checked = cfg.sound;
+  $('voice').checked = cfg.voice;
+}
+function drawTemplates(){
+  $('tpl').innerHTML = TEMPLATES.map((t,i)=>'<button class="tchip" data-t="'+i+'">'+t.name+'</button>').join('');
+  $('tpl').querySelectorAll('.tchip').forEach(b=>{
+    b.onclick = () => {
+      const t = TEMPLATES[+b.dataset.t];
+      plan = t.plan.map(x=>({...x})); openInfo.clear();
+      cfg.brk = t.brk; cfg.ready = t.ready;
+      $('presetName').value = t.name;
+      beep(1000,0.07,0.18,'triangle'); reset(); drawPlan(); showVals(); save();
+    };
+  });
+}
+let curPreset = -1;
+function drawPresets(){
+  const p = presets[curPreset];
+  $('presetBtn').querySelector('span').textContent = p ? p.name : '— เลือกโปรแกรมที่บันทึกไว้ —';
+  $('presetBtn').classList.toggle('empty', !p);
+  $('delP').disabled = !p;
+  $('ppList').innerHTML = presets.length
+    ? presets.map((x,i)=>'<button class="pk-i'+(i===curPreset?' cur':'')+'" data-p="'+i+'">'
+        + '<span class="pk-t"><b>'+x.name+'</b><i>'+x.plan.reduce((a,b)=>a+b.n,0)+' รอบ · '
+        + x.plan.length+' ท่า</i></span>'
+        + '<span class="pk-x" data-del="'+i+'" title="ลบโปรแกรมนี้">✕</span></button>').join('')
+    : '<p class="pk-none">ยังไม่มีโปรแกรมที่บันทึกไว้<br>ตั้งชื่อแล้วกดบันทึกด้านล่าง</p>';
+  $('ppList').querySelectorAll('.pk-i').forEach(b=>{
+    b.onclick = e => {
+      if(e.target.dataset.del != null){
+        presets.splice(+e.target.dataset.del,1);
+        if(curPreset >= presets.length) curPreset = -1;
+        beep(500,0.06,0.14,'sine'); drawPresets(); save(); return;
+      }
+      const i = +b.dataset.p, x = presets[i];
+      curPreset = i;
+      plan = JSON.parse(JSON.stringify(x.plan)).map(o => Object.assign({...NEWB}, o));
+      openInfo.clear();
+      cfg.brk = x.brk; cfg.ready = x.ready;
+      beep(950,0.07,0.18,'sine');
+      $('ppicker').classList.remove('show');
+      reset(); drawPlan(); drawPresets(); showVals(); save();
+    };
+  });
+}
+$('presetBtn').onclick = () => {
+  const el = $('ppicker'), r = $('presetBtn').getBoundingClientRect();
+  const w = Math.min(330, innerWidth - 24);
+  el.style.width = w + 'px';
+  el.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px';
+  el.style.top = (r.bottom + 6) + 'px';
+  el.style.maxHeight = Math.max(160, innerHeight - r.bottom - 24) + 'px';
+  el.classList.toggle('show');
+};
+addEventListener('mousedown', e => {
+  if($('ppicker').classList.contains('show') && !$('ppicker').contains(e.target)
+     && !e.target.closest('#presetBtn')) $('ppicker').classList.remove('show');
+});
+function drawHistory(){
+  history = history.filter(h => h && h.ts);          // ตัดรายการเสียทิ้ง
+  const wk = Date.now() - 7*864e5;
+  const w = history.filter(h => h.ts > wk);
+  $('weekSum').textContent = w.length
+    ? '7 วัน: ' + w.length + ' ครั้ง · ' + Math.round(w.reduce((a,h)=>a+num(h.kcal),0)) + ' kcal · '
+      + Math.round(w.reduce((a,h)=>a+num(h.ton),0)).toLocaleString() + ' kg'
+    : '7 วัน: ยังไม่มี';
+  $('hist').innerHTML = history.length
+    ? history.slice(0,3).map(h =>
+        '<div class="hist"><b>'+new Date(h.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'})
+        + ' ' + new Date(h.ts).toLocaleTimeString('th-TH',{timeStyle:'short'})+'</b>'
+        + '<b class="r">'+num(h.kcal).toFixed(0)+' kcal</b>'
+        + '<span>'+num(h.rounds)+' รอบ · '+fmtLong(num(h.sec))+' · '+num(h.exs)+' ท่า</span>'
+        + '<span class="r">Volume '+Math.round(num(h.ton)).toLocaleString()+' kg</span></div>').join('')
+    : '<p class="empty">ยังไม่มีประวัติ — เล่นให้จบโปรแกรมแล้วระบบจะบันทึกให้อัตโนมัติ</p>';
+}
+
+
+/* ---- ใส่คลาส .more เมื่อยังมีเนื้อหาให้เลื่อนต่อ ---- */
+function fadeCheck(){
+  ['panel','side'].forEach(id => {
+    const el = $(id); if(!el) return;
+    const more = el.scrollHeight - el.clientHeight - el.scrollTop > 8;
+    el.classList.toggle('more', more);
+  });
+}
+['panel','side'].forEach(id => { const el = $(id); if(el) el.addEventListener('scroll', fadeCheck); });
+addEventListener('resize', fadeCheck);
+const refade = () => requestAnimationFrame(() => setTimeout(fadeCheck, 30));
+
+/* ================= สำรอง / นำเข้าข้อมูล ================= */
+function exportData(){
+  const blob = new Blob([JSON.stringify({v:1, saved:new Date().toISOString(), cfg, plan, presets, history}, null, 1)],
+                        {type:'application/json'});
+  const d = new Date(), pad = n => String(n).padStart(2,'0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'cadence-backup-' + d.getFullYear() + pad(d.getMonth()+1) + pad(d.getDate()) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+  $('ioMsg').textContent = 'ดาวน์โหลดไฟล์สำรองแล้ว · ' + history.length + ' ครั้ง';
+  beep(1000,0.08,0.2,'triangle');
+}
+let pending = null;
+$('impFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const d = JSON.parse(r.result);
+      if(!d || (!d.plan && !d.history)) throw 0;
+      pending = d;
+      $('impBtn').classList.add('warn');
+      $('impBtn').querySelector('span').textContent = 'ยืนยันทับข้อมูล';
+      $('ioMsg').textContent = 'ไฟล์: ' + (d.history?d.history.length:0) + ' ครั้ง · '
+        + (d.presets?d.presets.length:0) + ' โปรแกรม · กดยืนยันเพื่อทับข้อมูลปัจจุบัน';
+    }catch(err){ $('ioMsg').textContent = 'อ่านไฟล์ไม่ได้ — ต้องเป็นไฟล์สำรองของ Cadence'; }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+};
+$('impBtn').onclick = () => {
+  if(!pending){ $('impFile').click(); return; }
+  const d = pending; pending = null;
+  if(d.cfg) Object.assign(cfg, d.cfg);
+  if(d.plan && d.plan.length){ plan = d.plan.map(b => { const o = Object.assign({...NEWB}, b);
+      o.ex = Math.min(o.ex, LIB.length-1); return o; }); openInfo.clear(); }
+  if(d.presets) presets = d.presets;
+  if(Array.isArray(d.history)) history = d.history.filter(h => h && h.ts);
+  curPreset = -1;
+  $('impBtn').classList.remove('warn');
+  $('impBtn').querySelector('span').textContent = 'นำเข้า';
+  $('ioMsg').textContent = 'นำเข้าเรียบร้อย · ' + history.length + ' ครั้ง';
+  beep(1100,0.09,0.2,'triangle');
+  reset(); showVals(); drawPlan(); drawPresets(); drawHistory(); drawStats(); save();
+};
+$('expBtn').onclick = exportData;
+
+/* ================= dashboard + calendar ================= */
+let calCur = new Date(); calCur.setDate(1);
+const dayKey = ts => { const d = new Date(ts);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+function byDay(){
+  const m = {};
+  history.filter(h => h && h.ts).forEach(h => {
+    const k = dayKey(h.ts);
+    if(!m[k]) m[k] = {n:0, kcal:0, ton:0, sec:0};
+    m[k].n++; m[k].kcal += num(h.kcal); m[k].ton += num(h.ton); m[k].sec += num(h.sec);
+  });
+  return m;
+}
+function streakDays(){
+  const m = byDay(); let n = 0; const d = new Date();
+  if(!m[dayKey(d)]) d.setDate(d.getDate()-1);      // ยังไม่เล่นวันนี้ก็ยังไม่ขาดช่วง
+  while(m[dayKey(d)]){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+// สัปดาห์นี้ (เริ่มวันจันทร์)
+function weekStart(){
+  const d = new Date(); d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - ((d.getDay()+6) % 7));
+  return d.getTime();
+}
+const thisWeek = () => history.filter(h => h && h.ts >= weekStart());
+function daysSince(){
+  const h = history.find(x => x && x.ts);
+  return h ? Math.floor((Date.now() - h.ts) / 864e5) : null;
+}
+function balance(days){
+  const from = Date.now() - days*864e5, out = {push:0,pull:0,legs:0,core:0,cardio:0,other:0};
+  history.filter(h => h && h.ts > from).forEach(h => (h.items || []).forEach(it => {
+    if(!it || typeof it.ex !== 'number') return;
+    const c = catOf(it.ex);
+    if(c in out) out[c] += num(it.n) * (it.side ? 2 : 1);
+  }));
+  return out;
+}
+function drawGoal(){
+  const w = thisWeek().length, g = cfg.goal;
+  const pct = g ? Math.min(100, w/g*100) : 0;
+  const gap = daysSince();
+  $('goalBar').style.width = pct + '%';
+  $('goalTxt').innerHTML = g
+    ? 'สัปดาห์นี้ <b>' + w + '/' + g + '</b> ครั้ง · '
+      + (w >= g ? 'ครบเป้าแล้ว 🎉' : 'เหลืออีก ' + (g-w) + ' ครั้ง')
+    : 'ยังไม่ได้ตั้งเป้าหมายรายสัปดาห์';
+  $('restTxt').textContent = gap === null ? 'ยังไม่มีการบันทึก — เริ่มครั้งแรกได้เลย'
+    : gap === 0 ? 'เล่นไปแล้ววันนี้ — พรุ่งนี้พักหรือเล่นกล้ามเนื้อคนละกลุ่มก็ได้'
+    : gap === 1 ? 'เล่นครั้งล่าสุดเมื่อวาน'
+    : gap <= 3 ? 'พักมา ' + gap + ' วัน — กำลังพอดี ถึงเวลากลับมาแล้ว'
+    : 'พักมา ' + gap + ' วัน — เริ่มเบาๆ ก่อน อย่าเพิ่งใช้น้ำหนักเดิมทันที';
+  // สมดุลดัน-ดึง 7 วัน
+  const b = balance(7), tot = Object.values(b).reduce((a,x)=>a+x,0);
+  const cats = ['push','pull','legs','core','cardio'].filter(k => b[k] > 0);
+  $('balTxt').innerHTML = !tot ? 'ยังไม่มีข้อมูลพอสำหรับดูสมดุล'
+    : cats.map(k => CATTH[k] + ' <b>' + b[k] + '</b>').join(' · ');
+  let warn = '';
+  if(tot >= 6){
+    if(b.pull && b.push / b.pull >= 2) warn = 'ท่าดันมากกว่าท่าดึงเกินสองเท่า — เพิ่มท่าโรว์หรือไหล่หลังจะช่วยลดอาการไหล่ห่อ';
+    else if(b.push && b.pull / b.push >= 2) warn = 'ท่าดึงมากกว่าท่าดันเกินสองเท่า — ลองเพิ่มท่าดันอกหรือไหล่';
+    else if(!b.pull) warn = 'สัปดาห์นี้ยังไม่มีท่าดึงเลย — ควรเพิ่มเพื่อสมดุลของหลังและไหล่';
+    else if(!b.legs) warn = 'สัปดาห์นี้ยังไม่มีท่าขาเลย';
+  }
+  $('balWarn').textContent = warn;
+  $('balWarn').style.display = warn ? '' : 'none';
+}
+function drawStats(){
+  drawGoal();
+  const now = Date.now();
+  const w = history.filter(h => h && h.ts > now - 7*864e5);
+  const mo = history.filter(h => h && h.ts > now - 30*864e5);
+  const st = streakDays();
+  $('streak').textContent = st ? 'ต่อเนื่อง ' + st + ' วัน 🔥' : 'ยังไม่เริ่มสตรีค';
+  $('kpi').innerHTML =
+      '<div><b>'+w.length+'</b><i>ครั้ง / 7 วัน</i></div>'
+    + '<div><b>'+Math.round(w.reduce((a,h)=>a+num(h.kcal),0))+'</b><i>kcal / 7 วัน</i></div>'
+    + '<div><b>'+Math.round(mo.reduce((a,h)=>a+num(h.ton),0)/1000*10)/10+'</b><i>ตัน / 30 วัน</i></div>'
+    + '<div><b>'+fmtLong(mo.reduce((a,h)=>a+num(h.sec),0))+'</b><i>เวลา / 30 วัน</i></div>';
+
+  // กราฟแท่ง: volume 12 ครั้งล่าสุด (เก่า → ใหม่)
+  const last = history.filter(h => h && h.ts).slice(0,12).reverse();
+  const mx = Math.max(1, ...last.map(h=>num(h.ton)));
+  $('bars').innerHTML = last.length
+    ? last.map(h => '<div style="height:'+Math.max(4,num(h.ton)/mx*100)+'%" title="'
+        + new Date(h.ts).toLocaleDateString('th-TH',{day:'numeric',month:'short'})
+        + ' · ' + Math.round(num(h.ton)).toLocaleString() + ' kg"></div>').join('')
+    : '';
+  $('barsCap').textContent = last.length
+    ? 'Training volume ' + last.length + ' ครั้งล่าสุด · สูงสุด ' + Math.round(mx).toLocaleString() + ' kg'
+    : 'ยังไม่มีข้อมูลกราฟ';
+  drawCal();
+  refade();
+}
+function drawCal(){
+  const m = byDay(), y = calCur.getFullYear(), mth = calCur.getMonth();
+  $('calLabel').textContent = calCur.toLocaleDateString('th-TH',{month:'long', year:'numeric'});
+  const first = new Date(y, mth, 1).getDay(), days = new Date(y, mth+1, 0).getDate();
+  const inMonth = Object.entries(m).filter(([k]) => k.startsWith(y+'-'+String(mth+1).padStart(2,'0')));
+  const mx = Math.max(1, ...inMonth.map(([,v]) => v.kcal));
+  const today = dayKey(Date.now());
+  let html = ['อา','จ','อ','พ','พฤ','ศ','ส'].map(d=>'<span class="dow">'+d+'</span>').join('');
+  for(let i=0;i<first;i++) html += '<span class="d pad"></span>';
+  for(let d=1; d<=days; d++){
+    const k = y+'-'+String(mth+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+    const v = m[k];
+    const op = v ? (0.45 + 0.55*Math.min(1, v.kcal/mx)) : 0;
+    html += '<span class="d'+(v?' on':'')+(k===today?' today':'')+'" data-k="'+k+'"'
+          + (v?' style="opacity:'+op.toFixed(2)+'"':'')+'>'+d
+          + (v && v.n>1 ? '<small>'+v.n+'×</small>' : '')+'</span>';
+  }
+  $('cal').innerHTML = html;
+  $('cal').querySelectorAll('.d.on').forEach(el=>{
+    el.onclick = () => {
+      const v = m[el.dataset.k];
+      $('calTip').textContent = new Date(el.dataset.k).toLocaleDateString('th-TH',{dateStyle:'medium'})
+        + ' · ' + v.n + ' ครั้ง · ' + fmtLong(v.sec) + ' · ' + v.kcal.toFixed(0) + ' kcal · volume '
+        + Math.round(v.ton).toLocaleString() + ' kg';
+    };
+  });
+}
+$('calPrev').onclick = () => { calCur.setMonth(calCur.getMonth()-1); drawCal(); };
+$('calNext').onclick = () => { calCur.setMonth(calCur.getMonth()+1); drawCal(); };
+$('tabA').onclick = () => switchTab('A');
+$('tabB').onclick = () => switchTab('B');
+function switchTab(t){
+  closePicker(); $('ppicker').classList.remove('show');
+  $('paneA').style.display = t==='A' ? '' : 'none';
+  $('paneB').style.display = t==='B' ? '' : 'none';
+  $('tabA').classList.toggle('on', t==='A');
+  $('tabB').classList.toggle('on', t==='B');
+  if(t==='B') drawStats();
+  refade();
+}
+
+/* ================= ตัวเลือกท่าแบบค้นหาได้ ================= */
+function setEx(i, ex){
+  const b = plan[i], wasCardio = b.ex >= CARDIO;
+  b.ex = ex; b.side = UNI.has(ex) ? 1 : 0;
+  if(ex >= CARDIO){ if(LONG.has(ex)){ b.sec = Math.max(b.sec, 600); b.n = 1; }
+                    else if(!wasCardio || LONG.has(ex)){ b.sec = 45; b.n = 3; } }
+  if(ex < CARDIO && wasCardio){ b.sec = 30; b.n = 3; }
+  reset(); drawPlan(); save();
+}
+let pkIdx = -1, pkList = [], pkCur = 0;
+function pkRows(q){
+  q = (q||'').trim().toLowerCase();
+  const hit = i => !q || (LIB[i][0]+' '+LIB[i][1]).toLowerCase().includes(q);
+  const grp = (label, from, to) => {
+    const ids = []; for(let i=from;i<to;i++) if(hit(i)) ids.push(i);
+    return ids.length ? {label, ids} : null;
+  };
+  return [grp('เวท / บอดี้เวท',0,CARDIO), grp('คาร์ดิโอ',CARDIO,LIB.length)].filter(Boolean);
+}
+function pkRender(q){
+  const groups = pkRows(q);
+  pkList = groups.flatMap(g=>g.ids);
+  if(pkCur >= pkList.length) pkCur = 0;
+  $('pkList').innerHTML = pkList.length
+    ? groups.map(g => '<div class="pk-g">'+g.label+'</div>' + g.ids.map(i =>
+        '<button class="pk-i'+(pkList[pkCur]===i?' on':'')+(plan[pkIdx] && plan[pkIdx].ex===i?' cur':'')
+        + '" data-ex="'+i+'"><span class="thumb">'+figSVG(i)+'</span>'
+        + '<span class="pk-t"><b>'+LIB[i][0]+'</b><i>'+LIB[i][1]+'</i></span>'
+        + '<span class="pk-m">'+(i===WALK||i===FWALK?'ตามความเร็ว':'MET '+LIB[i][2].toFixed(1))+'</span>'
+        + '</button>').join('')).join('')
+    : '<p class="pk-none">ไม่พบท่าที่ค้นหา</p>';
+  $('pkList').querySelectorAll('.pk-i').forEach(b=>{
+    b.onclick = () => { setEx(pkIdx, +b.dataset.ex); closePicker(); };
+  });
+  const on = $('pkList').querySelector('.pk-i.on');
+  if(on) on.scrollIntoView({block:'nearest'});
+}
+let pkAnchor = null;
+function placePicker(){
+  const el = $('picker');
+  if(!pkAnchor || !pkAnchor.isConnected){ closePicker(); return; }
+  const r = pkAnchor.getBoundingClientRect(), w = Math.min(340, innerWidth - 24);
+  if(r.bottom < 0 || r.top > innerHeight){ closePicker(); return; }   // เลื่อนจนปุ่มหลุดจอ
+  el.style.width = w + 'px';
+  el.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px';
+  const below = innerHeight - r.bottom;
+  if(below > 300 || below > r.top){
+    el.style.top = (r.bottom + 6) + 'px'; el.style.bottom = 'auto';
+    el.style.maxHeight = Math.max(180, below - 18) + 'px';
+  }else{
+    el.style.bottom = (innerHeight - r.top + 6) + 'px'; el.style.top = 'auto';
+    el.style.maxHeight = Math.max(180, r.top - 18) + 'px';
+  }
+}
+function openPicker(i, anchor){
+  pkIdx = i; pkCur = 0; pkAnchor = anchor;
+  const r = anchor.getBoundingClientRect(), w = Math.min(340, innerWidth - 24);
+  const el = $('picker');
+  el.style.width = w + 'px';
+  el.style.left = Math.max(12, Math.min(innerWidth - w - 12, r.left)) + 'px';
+  const below = innerHeight - r.bottom;
+  if(below > 300 || below > r.top){ el.style.top = (r.bottom + 6) + 'px'; el.style.bottom = 'auto';
+    el.style.maxHeight = (below - 18) + 'px'; }
+  else { el.style.bottom = (innerHeight - r.top + 6) + 'px'; el.style.top = 'auto';
+    el.style.maxHeight = (r.top - 18) + 'px'; }
+  el.classList.add('show');
+  placePicker();
+  $('pkQ').value = '';
+  pkRender('');
+  setTimeout(()=>$('pkQ').focus(), 30);
+}
+function closePicker(){ $('picker').classList.remove('show'); pkIdx = -1; pkAnchor = null; }
+$('pkQ').oninput = () => { pkCur = 0; pkRender($('pkQ').value); };
+$('pkQ').onkeydown = e => {
+  if(e.key === 'ArrowDown'){ e.preventDefault(); pkCur = Math.min(pkList.length-1, pkCur+1); pkRender($('pkQ').value); }
+  else if(e.key === 'ArrowUp'){ e.preventDefault(); pkCur = Math.max(0, pkCur-1); pkRender($('pkQ').value); }
+  else if(e.key === 'Enter'){ e.preventDefault(); if(pkList[pkCur] != null){ setEx(pkIdx, pkList[pkCur]); closePicker(); } }
+  else if(e.key === 'Escape'){ closePicker(); }
+};
+addEventListener('mousedown', e => {
+  if($('picker').classList.contains('show') && !$('picker').contains(e.target)
+     && !e.target.closest('.pick')) closePicker();
+});
+// เลื่อนภายในแผงเองไม่ปิด · เลื่อนหน้าอื่นให้ขยับตามปุ่ม
+addEventListener('scroll', e => {
+  if(!$('picker').classList.contains('show')) return;
+  if($('picker').contains(e.target)) return;
+  placePicker();
+}, true);
+addEventListener('resize', () => { if($('picker').classList.contains('show')) placePicker(); });
+
+/* ================= summary ================= */
+let actual = [];              // จำนวนครั้งที่ทำได้จริงของแต่ละบล็อก
+function tonActual(){
+  return plan.reduce((a,b,i) => a + (b.ex >= CARDIO ? 0
+       : loadOf(b) * (actual[i] != null ? actual[i] : b.reps) * b.n * sides(b)), 0);
+}
+function refreshSummary(){
+  const ton = tonActual();
+  $('sumTon').textContent = Math.round(ton).toLocaleString();
+  $('sumTonFoot').textContent = Math.round(ton).toLocaleString();
+  plan.forEach((b,i) => {
+    const cell = document.querySelector('[data-vol="'+i+'"]');
+    if(cell) cell.textContent = LIB[b.ex][3]
+      ? Math.round(loadOf(b) * (actual[i] != null ? actual[i] : b.reps) * b.n * sides(b)).toLocaleString() : '—';
+  });
+  if(history[0]){
+    history[0].ton = ton;
+    if(history[0].items) history[0].items.forEach((it,i) => {
+      if(actual[i] != null) it.reps = actual[i];
+    });
+    save(); drawHistory(); drawStats(); drawPlan();
+  }
+}
+function summary(){
+  const T = totalTime(), rest = T*restKcalPerSec(), net = Math.max(0, burned-rest), ton = totalTon();
+  actual = plan.map(b => b.reps);
+  history.unshift({ts:Date.now(), sec:T, kcal:burned, ton:ton, rounds:totalRounds(), exs:plan.length,
+    items: plan.map(b => ({ex:b.ex, dw:b.dw, reps:b.reps, n:b.n, side:b.side?1:0}))});
+  history = history.slice(0,200); save(); drawHistory(); drawStats();
+
+  $('sumSub').textContent = new Date().toLocaleString('th-TH',{dateStyle:'medium',timeStyle:'short'})
+                          + ' · ' + totalRounds() + ' รอบ · ' + plan.length + ' ท่า';
+  $('sumBig').innerHTML =
+      '<div><b>'+fmtLong(T)+'</b><i>เวลารวม</i></div>'
+    + '<div><b>'+burned.toFixed(0)+'</b><i>kcal</i></div>'
+    + '<div><b>'+net.toFixed(0)+'</b><i>kcal สุทธิ</i></div>'
+    + '<div><b id="sumTon">'+Math.round(ton).toLocaleString()+'</b><i>kg volume</i></div>';
+
+  let rows = '', work = 0;
+  plan.forEach((b,i) => {
+    const e = LIB[b.ex], t = workOf(b), kc = t*kcalPerSec(metOf(b));
+    work += t;
+    rows += '<tr><td>'+e[0]+(b.side?' <span style="opacity:.5">(ซ้าย+ขวา)</span>':'')
+          + '<br><span style="font-weight:600;opacity:.5">'+e[1]+'</span></td>'
+          + '<td>'+(b.n*sides(b))+'×'+(b.ex >= CARDIO ? '—'
+              : '<input class="rp" type="number" min="0" max="200" data-i="'+i+'" value="'+b.reps+'">')+'</td>'
+          + '<td>'+fmtLong(t)+'</td>'
+          + '<td>'+(e[3] ? b.dw.toFixed(1)+' kg' : '—')+'</td>'
+          + '<td data-vol="'+i+'">'+(e[3] ? Math.round(tonOf(b)).toLocaleString() : '—')+'</td>'
+          + '<td>'+kc.toFixed(1)+'</td></tr>';
+  });
+  const restT = T - work;
+  rows += '<tr><td>พัก + เตรียมตัว<br><span style="font-weight:600;opacity:.5">Rest &amp; Get Ready</span></td>'
+        + '<td>—</td><td>'+fmtLong(restT)+'</td><td>—</td><td>—</td>'
+        + '<td>'+(restT*kcalPerSec(MET_REST)).toFixed(1)+'</td></tr>';
+  $('sumTable').innerHTML =
+      '<thead><tr><th>ท่า</th><th>เซ็ต×ครั้ง</th><th>เวลา</th><th>ดัมเบล</th><th>Volume</th><th>kcal</th></tr></thead>'
+    + '<tbody>'+rows+'</tbody>'
+    + '<tfoot><tr><td>รวม</td><td>'+totalRounds()+'</td><td>'+fmtLong(T)+'</td><td>—</td>'
+    + '<td id="sumTonFoot">'+Math.round(ton).toLocaleString()+'</td><td>'+burned.toFixed(1)+'</td></tr></tfoot>';
+  $('sumTable').querySelectorAll('input.rp').forEach(inp=>{
+    inp.onchange = () => {
+      const v = parseInt(inp.value,10);
+      actual[+inp.dataset.i] = isNaN(v) ? null : Math.max(0, Math.min(200, v));
+      inp.value = actual[+inp.dataset.i] == null ? plan[+inp.dataset.i].reps : actual[+inp.dataset.i];
+      refreshSummary();
+    };
+    inp.onfocus = () => inp.select();
+  });
+
+  // เทียบกับครั้งก่อน
+  const prev = history[1] || null;
+  const cmp = prev ? '<br>เทียบครั้งก่อน: volume ' + (ton>=num(prev.ton)?'+':'') + Math.round(ton-num(prev.ton)).toLocaleString()
+                   + ' kg · แคล ' + (burned>=num(prev.kcal)?'+':'') + (burned-num(prev.kcal)).toFixed(0) + ' kcal' : '';
+  $('sumNote').innerHTML =
+      '✎ แก้ช่อง "ครั้ง" ในตารางให้ตรงกับที่ทำได้จริง แล้ว Volume จะคำนวณใหม่และบันทึกทับให้อัตโนมัติ'
+    + '<br>ออกกำลังกายจริง ' + fmtLong(work) + ' · พัก ' + fmtLong(restT)
+    + '<br>BMR ' + Math.round(bmr()).toLocaleString() + ' kcal/วัน — ขณะพักเฉยๆ ช่วงเวลาเท่ากันจะเผา '
+    + rest.toFixed(0) + ' kcal ส่วนที่ได้เพิ่มจากการเล่นคือ ' + net.toFixed(0) + ' kcal ('
+    + (burned/bmr()*100).toFixed(1) + '% ของ BMR ต่อวัน)'
+    + '<br>Volume = น้ำหนักดัมเบลรวม × ครั้ง × เซ็ต — ใช้ดูความก้าวหน้าได้ตรงกว่าแคลอรี่' + cmp
+    + '<br>ตัวเลขแคลอรี่เป็นค่าประมาณจาก MET ไม่ใช่การวัดจริง';
+  $('modal').classList.add('show');
+  say('จบโปรแกรมแล้ว เผาผลาญประมาณ ' + burned.toFixed(0) + ' แคลอรี่');
+}
+
+/* ================= worker clock (ไม่โดนเบราว์เซอร์หยุดตอนสลับแท็บ) ================= */
+const workerSrc = "let id=null;onmessage=e=>{if(e.data==='go'){if(!id)id=setInterval(()=>postMessage(0),100);}else{clearInterval(id);id=null;}};";
+let worker = null;
+try{ worker = new Worker(URL.createObjectURL(new Blob([workerSrc],{type:'text/javascript'}))); }catch(e){}
+if(worker) worker.onmessage = frame;
+let fallback = null;
+
+function frame(){
+  if(!running) return;
+  const now = performance.now();
+  left = (endAt - now)/1000;
+  const shown = Math.max(0, Math.ceil(left));
+  if(shown !== lastShown){
+    lastShown = shown;
+    $('clock').textContent = fmt(shown);
+    $('clock').classList.remove('pulse'); void $('clock').offsetWidth;
+    if(shown <= 3 && shown > 0) $('clock').classList.add('pulse');
+  }
+  const cur = seq[idx];
+  burned += kcalPerSec(cur.met) * (now - (tPrev||now))/1000;
+  tPrev = now;
+  $('bar').style.width = (1 - Math.max(0,left)/cur.dur)*100 + '%';
+  stats(false);
+  if(left <= 0) advance();
+}
+const clockOn  = () => { worker ? worker.postMessage('go') : (fallback = setInterval(frame,100)); };
+const clockOff = () => { worker ? worker.postMessage('stop') : clearInterval(fallback); };
+
+function announce(){
+  const cur = seq[idx]; if(!cur) return;
+  if(cur.type === 'warm'){ say('เริ่มวอร์มอัพ ' + Math.round(cfg.warm/60) + ' นาที'); return; }
+  if(cur.type === 'cool'){ say('คูลดาวน์ ยืดกล้ามเนื้อช้าๆ'); return; }
+  if(!cur.b) return;
+  const e = LIB[cur.b.ex];
+  const sd = cur.side ? (cur.side === 'L' ? ' ข้างซ้าย' : ' ข้างขวา') : '';
+  if(cur.type === 'ready'){
+    if(cur.toBreak) say('พัก ' + cfg.brk + ' วินาที');
+    else if(cur.swap) say('สลับข้าง' + sd);
+    else say('ต่อไป ' + e[1] + sd + (e[3] && cur.b.dw ? ' ' + cur.b.dw + ' กิโล' : '')
+             + ' ' + cur.b.reps + ' ครั้ง');
+  }
+  else if(cur.type === 'active') say(cur.side ? 'เริ่ม' + sd : 'เริ่ม');
+}
+function enter(i, quiet){
+  idx = i;
+  left = seq[idx].dur;
+  endAt = performance.now() + left*1000;
+  lastShown = -1; tPrev = performance.now();
+  if(running) scheduleAudio(left);
+  paint(false);
+  if(!quiet) announce();
+}
+function advance(){
+  if(idx + 1 >= seq.length){
+    running = false; clockOff(); clearAudio(); left = 0;
+    fanfare(); paint(true);
+    setStart('start'); document.body.classList.remove('locked');
+    releaseWake(); summary(); return;
+  }
+  enter(idx + 1);
+}
+
+/* ================= controls ================= */
+async function keepAwake(){ try{ if('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); }catch(e){} }
+function releaseWake(){ try{ wake && wake.release(); wake=null; }catch(e){} }
+
+function start(){
+  unlock(); closePicker(); $('ppicker').classList.remove('show');
+  if(idx >= seq.length-1 && left <= 0) build();
+  running = true;
+  endAt = performance.now() + left*1000;
+  lastShown = -1; tPrev = performance.now();
+  scheduleAudio(left);
+  setStart('pause'); document.body.classList.add('locked');
+  keepAwake(); paint(false); clockOn(); announce();
+}
+function pause(){
+  running = false; clockOff(); clearAudio();
+  try{ speechSynthesis.cancel(); }catch(e){}
+  left = Math.max(0,(endAt - performance.now())/1000);
+  setStart('resume'); releaseWake();
+}
+function reset(){
+  running = false; clockOff(); clearAudio();
+  build(); paint(false);
+  setStart('start'); document.body.classList.remove('locked'); releaseWake();
+}
+function jump(d){
+  if(!seq.length) return;
+  const i = Math.min(seq.length-1, Math.max(0, idx + d));
+  clearAudio(); enter(i, !running);
+  if(!running){ lastShown = -1; $('clock').textContent = fmt(left); }
+  beep(700,0.05,0.15,'sine');
+}
+$('startBtn').onclick = () => running ? pause() : start();
+$('resetBtn').onclick = reset;
+$('skipBtn').onclick  = () => jump(1);
+$('prevBtn').onclick  = () => jump(-1);
+$('addBtn').onclick   = () => {
+  closePicker(); plan.push({...NEWB});
+  beep(900,0.06,0.14,'sine'); reset(); drawPlan(); save();
+};
+document.querySelectorAll('.rows .stepper button').forEach(b=>{
+  b.onclick = () => {
+    const k = b.dataset.k;
+    cfg[k] = clamp(cfg[k] + (+b.dataset.d)*RULES[k].step, RULES[k]);
+    beep(760,0.05,0.12,'sine'); reset(); showVals(); drawPlan(); drawGoal(); save();
+  };
+});
+document.querySelectorAll('input.val').forEach(inp=>{
+  const apply = () => {
+    const k = inp.dataset.k;
+    let v = (k==='brk'||k==='ready'||k==='warm'||k==='cool') ? parseTime(inp.value)
+          : parseFloat(String(inp.value).replace(/[^\d.]/g,''));
+    if(!isNaN(v)) cfg[k] = clamp((k==='age'||k==='goal') ? Math.round(v) : v, RULES[k]);
+    reset(); showVals(); drawPlan(); save();
+  };
+  inp.onchange = apply;
+  inp.onblur = () => showVals();
+  inp.onkeydown = e => { if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } };
+  inp.onfocus = () => inp.select();
+});
+document.querySelectorAll('.sec').forEach(d=>{
+  const key = d.dataset.sec === 'w' ? 'secW' : 'secP';
+  d.open = !!cfg[key];
+  d.addEventListener('toggle', () => { cfg[key] = d.open; save(); });
+});
+document.querySelectorAll('.seg button').forEach(b=>{
+  b.onclick = () => { cfg.sex = b.dataset.sex; beep(760,0.05,0.12,'sine'); showVals(); save(); };
+});
+$('sound').onchange = () => { cfg.sound = $('sound').checked; if(cfg.sound) beep(1000,0.08,0.25); save(); };
+$('voice').onchange = () => {
+  cfg.voice = $('voice').checked;
+  if(cfg.voice){
+    unlock();
+    const b = plan[0];
+    say('เปิดเสียงพูดแล้ว ต่อไป ' + LIB[b.ex][1]);
+  }else{ try{ speechSynthesis.cancel(); }catch(e){} }
+  save();
+};
+
+$('saveP').onclick = () => {
+  const name = ($('presetName').value || '').trim() || ('โปรแกรม ' + (presets.length+1));
+  const i = presets.findIndex(p => p.name === name);
+  const rec = {name, plan:JSON.parse(JSON.stringify(plan)), brk:cfg.brk, ready:cfg.ready};
+  if(i >= 0){ presets[i] = rec; curPreset = i; } else { presets.push(rec); curPreset = presets.length-1; }
+  $('presetName').value = ''; beep(1100,0.09,0.2,'triangle'); drawPresets(); save();
+};
+$('delP').onclick = () => {
+  if(curPreset < 0) return;
+  presets.splice(curPreset,1); curPreset = -1;
+  drawPresets(); beep(500,0.07,0.15,'sine'); save();
+};
+$('clearH').onclick = () => { history = []; actual = []; drawHistory(); drawStats(); save(); };
+$('sumClose').onclick = () => $('modal').classList.remove('show');
+$('modal').onclick = e => { if(e.target.id === 'modal') $('modal').classList.remove('show'); };
+
+addEventListener('keydown', e => {
+  const t = e.target;
+  if(t && t.closest && t.closest('input,select,textarea,button')) return;  // ปล่อยให้ element จัดการเอง
+  if(e.key === 'Escape'){ $('modal').classList.remove('show'); return; }
+  if($('modal').classList.contains('show')) return;
+  if(e.code === 'Space'){ e.preventDefault(); running ? pause() : start(); }
+  else if(e.key.toLowerCase() === 'r') reset();
+  else if(e.key === 'ArrowRight') jump(1);
+  else if(e.key === 'ArrowLeft')  jump(-1);
+});
+document.addEventListener('visibilitychange', () => {
+  if(!document.hidden && running){ keepAwake(); unlock(); }
+});
+
+/* ---- คำแนะนำเฉพาะ iPad / iPhone ---- */
+(function(){
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
+           || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const el = document.getElementById('iosTip');
+  if(ios && el) el.textContent = 'iPad: ปิดโหมดปิดเสียงและเปิดวอลุ่มก่อนเริ่ม · '
+    + 'แชร์ → เพิ่มไปยังหน้าจอโฮม เพื่อเปิดแบบเต็มจอ';
+})();
+
+/* ================= init ================= */
+(async () => {
+  const s = await store.get();
+  if(s){
+    if(s.cfg)  Object.assign(cfg, s.cfg);
+    if(s.plan && s.plan.length) plan = s.plan.map(b => { const o = Object.assign({...NEWB}, b);
+        o.ex = Math.min(o.ex, LIB.length-1); return o; });
+    if(s.presets) presets = s.presets;
+    if(Array.isArray(s.history)) history = s.history.filter(h => h && h.ts);
+    $('saveState').textContent = 'โหลดค่าที่บันทึกไว้แล้ว';
+  }
+  build(); showVals(); drawPlan(); drawPresets(); drawTemplates(); drawHistory(); drawStats(); setStart('start'); paint(false);
+})();
+
+</script>
